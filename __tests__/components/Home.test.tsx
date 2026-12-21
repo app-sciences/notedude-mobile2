@@ -12,7 +12,7 @@ jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn(), re
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 const note = (id: string, content: string, t: number): Note => ({ id, content, createdAt: t, updatedAt: t, pinned: false });
 const NOTES = [
-  note("sam", "Call Sam\n#tasks-today #work", 500),
+  note("sam", "Call Sam\n#task-today #work", 500),
   note("pricing", "Pricing page\n#work", 400),
   note("lisbon", "Lisbon trip\n#travel #ideas", 300),
   note("topics", "Topics demo\n#ideas", 200),
@@ -46,11 +46,11 @@ describe("Home", () => {
     await renderHome();
     await fireEvent.press(screen.getByTestId("chip-#work"));
     expect(listed()).toEqual(["note-sam", "note-pricing"]);
-    await fireEvent.press(screen.getByTestId("chip-#tasks-today"));
+    await fireEvent.press(screen.getByTestId("chip-#task-today"));
     expect(listed()).toEqual(["note-sam"]);
     expect(screen.getByTestId("token-#work")).toBeTruthy();
-    expect(screen.getByTestId("token-#tasks-today")).toBeTruthy();
-    expect(screen.getByText("all of #work #tasks-today · 1 note")).toBeTruthy();
+    expect(screen.getByTestId("token-#task-today")).toBeTruthy();
+    expect(screen.getByText("all of #work #task-today · 1 note")).toBeTruthy();
   });
 
   it("removes a tag from its chip in the search field", async () => {
