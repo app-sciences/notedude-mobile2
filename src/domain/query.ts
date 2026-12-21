@@ -1,12 +1,17 @@
 // Matching mirrors @notedude/core src/query.ts (aa8ed71): every term must match; a #tag term
-// matches a whole tag only; words match anywhere, ignoring case.
+// matches a whole tag only (a task list's tag also finds its older tags); words match anywhere, ignoring case.
 import { partialTag } from "./filter";
 import { ARCHIVED_TAG, hasExactTag, isArchived } from "./tags";
+import { tagSpellings } from "./taskLists";
 import type { Filter, Note } from "./types";
 
 export function matchesTerms(content: string, terms: readonly string[]): boolean {
   const lower = content.toLowerCase();
-  return terms.every((term) => (term.startsWith("#") ? hasExactTag(content, term) : lower.includes(term.toLowerCase())));
+  return terms.every((term) =>
+    term.startsWith("#")
+      ? tagSpellings(term).some((tag) => hasExactTag(content, tag))
+      : lower.includes(term.toLowerCase()),
+  );
 }
 
 /** Picked tags plus typed words; a tag still being typed at the end is left out. */
