@@ -1,5 +1,5 @@
 import {
-  EMPTY_FILTER, addTag, backspace, completePartial, isFilterEmpty, partialTag, removeTag, setText, toggleTag,
+  EMPTY_FILTER, addTag, backspace, completePartial, isFilterEmpty, partialTag, removeTag, setText, startTag, toggleTag,
 } from "@/domain/filter";
 
 describe("filter model", () => {
@@ -47,5 +47,21 @@ describe("filter model", () => {
     expect(isFilterEmpty(EMPTY_FILTER)).toBe(true);
     expect(isFilterEmpty({ tags: [], text: "  " })).toBe(true);
     expect(isFilterEmpty({ tags: ["#a"], text: "" })).toBe(false);
+  });
+
+  describe("the # button (spec §4.3)", () => {
+    it("types # into an empty field", () => {
+      expect(startTag(EMPTY_FILTER)).toEqual({ tags: [], text: "#" });
+    });
+    it("adds a space before # after a word", () => {
+      expect(startTag({ tags: ["#work"], text: "milk" })).toEqual({ tags: ["#work"], text: "milk #" });
+      expect(startTag({ tags: [], text: "milk " })).toEqual({ tags: [], text: "milk #" });
+    });
+    it("does nothing when a bare # is already being typed", () => {
+      expect(startTag({ tags: [], text: "milk #" })).toEqual({ tags: [], text: "milk #" });
+    });
+    it("keeps a tag being typed as a chip, then starts the next one", () => {
+      expect(startTag({ tags: [], text: "call #wo" })).toEqual({ tags: ["#wo"], text: "call #" });
+    });
   });
 });
