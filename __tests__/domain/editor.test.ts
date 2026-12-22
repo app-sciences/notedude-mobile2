@@ -19,13 +19,13 @@ describe("partialTagAt", () => {
 
 describe("completeTagAt", () => {
   it("replaces the partial tag and adds a space", () => {
-    expect(completeTagAt("Buy milk #ta", 12, "#tasks-today")).toEqual({
-      text: "Buy milk #tasks-today ", caret: 22,
+    expect(completeTagAt("Buy milk #ta", 12, "#task-today")).toEqual({
+      text: "Buy milk #task-today ", caret: 21,
     });
   });
   it("does not double a space that is already there", () => {
-    expect(completeTagAt("Buy #ta milk", 7, "#tasks-today")).toEqual({
-      text: "Buy #tasks-today milk", caret: 17,
+    expect(completeTagAt("Buy #ta milk", 7, "#task-today")).toEqual({
+      text: "Buy #task-today milk", caret: 16,
     });
   });
 });

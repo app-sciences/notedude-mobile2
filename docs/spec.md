@@ -97,7 +97,7 @@ voice note (a computer voice, with known word timings) is there to try the liste
 
 ## 4. Tags without typing
 
-Tags are words in the note text (`#tasks-today`), exactly as in the web app. A note can have many.
+Tags are words in the note text (`#task-today`), exactly as in the web app. A note can have many.
 
 ### 4.1 Tag chip row (Home)
 
@@ -134,6 +134,21 @@ only a whole tag (`#work` doesn't match `#workshop`). So two picked tags mean "n
   which insert at the cursor.
 - Suggestions never include a tag already picked (search) or already in the note (note bar).
 - No long press anywhere: in a text field it opens the phone's own cursor and paste menu.
+
+### 4.4 Task lists
+
+The same lists as the web app (notedude2 spec.md, "Task lists", notedude2#307). Backlog is the default:
+a new task goes there unless the user says otherwise.
+
+| List | Tag | Older tags that still mean it |
+|---|---|---|
+| backlog | `#task` | `#tasks-inbox`, `#tasks-shortterm`, `#tasks-longterm` (also spelled `-short-term`, `-long-term`), `#tasks-backlog`, `#task-backlog` |
+| todo | `#task-todo` | `#tasks-nearterm` (also spelled `-near-term`), `#tasks-todo` |
+| today | `#task-today` | `#tasks-today` |
+| done | `#task-done` | `#tasks-done` |
+
+Filtering by a list's tag also finds notes under its older tags. The app never rewrites an older tag.
+Phase 0 has no task screens; the lists are ordinary tags in the chip row.
 
 ## 5. Data (phase 0: on the phone only)
 
@@ -199,6 +214,6 @@ can type), recording stops if you leave the app, and notes don't sync.
 ## 9. Open questions
 
 - What "something ringing" meant in the 12-21 call (reminders or alarms?). Not in phase 0.
-- What the "something special for to-dos" is. The canvas has a one-at-a-time inbox triage idea.
+- What the "something special for to-dos" is. The canvas has a one-at-a-time backlog triage idea.
 - "Any of these tags" as a second mode, as Apple Notes offers.
 - License for the public repo.

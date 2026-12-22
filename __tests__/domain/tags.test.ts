@@ -7,7 +7,7 @@ const note = (id: string, content: string, updatedAt: number, extra: Partial<Not
 
 describe("extractTagNames", () => {
   it("finds tags in order, lowercased and without repeats", () => {
-    expect(extractTagNames("Call Sam #Work about #tasks-today and #work again")).toEqual(["#work", "#tasks-today"]);
+    expect(extractTagNames("Call Sam #Work about #task-today and #work again")).toEqual(["#work", "#task-today"]);
   });
   it("returns nothing for text without tags", () => {
     expect(extractTagNames("no tags here, just a # sign")).toEqual([]);
@@ -31,10 +31,10 @@ describe("isArchived", () => {
 
 describe("appendTag", () => {
   it("adds a tag with one space and never twice", () => {
-    expect(appendTag("Buy milk", "#tasks-inbox")).toBe("Buy milk #tasks-inbox");
+    expect(appendTag("Buy milk", "#task")).toBe("Buy milk #task");
     expect(appendTag("", "#ideas")).toBe("#ideas");
     expect(appendTag("Line\n", "#ideas")).toBe("Line\n#ideas");
-    expect(appendTag("Buy milk #tasks-inbox", "#tasks-inbox")).toBe("Buy milk #tasks-inbox");
+    expect(appendTag("Buy milk #task", "#task")).toBe("Buy milk #task");
   });
 });
 

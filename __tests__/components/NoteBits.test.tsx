@@ -16,10 +16,10 @@ describe("NoteTagBar", () => {
 
   it("shows completions, without the # key, while typing a tag", async () => {
     const onPickTag = jest.fn();
-    await render(<NoteTagBar completing tags={["#tasks-today"]} onHash={jest.fn()} onPickTag={onPickTag} />);
+    await render(<NoteTagBar completing tags={["#task-today"]} onHash={jest.fn()} onPickTag={onPickTag} />);
     expect(screen.queryByLabelText("Type a tag")).toBeNull();
-    await fireEvent.press(screen.getByLabelText("Complete #tasks-today"));
-    expect(onPickTag).toHaveBeenCalledWith("#tasks-today");
+    await fireEvent.press(screen.getByLabelText("Complete #task-today"));
+    expect(onPickTag).toHaveBeenCalledWith("#task-today");
   });
 });
 

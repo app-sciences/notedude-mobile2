@@ -38,8 +38,8 @@ describe("filter model", () => {
   });
 
   it("completes the tag being typed into a chip", () => {
-    expect(completePartial({ tags: ["#a"], text: "call #ta" }, "#tasks-today")).toEqual({
-      tags: ["#a", "#tasks-today"], text: "call ",
+    expect(completePartial({ tags: ["#a"], text: "call #ta" }, "#task-today")).toEqual({
+      tags: ["#a", "#task-today"], text: "call ",
     });
   });
 
