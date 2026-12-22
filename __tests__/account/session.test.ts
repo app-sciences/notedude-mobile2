@@ -142,6 +142,25 @@ describe("keeping the sign-in", () => {
     await expect(tokens.refresh()).rejects.toBeInstanceOf(SignedOutError);
   });
 
+  it("tries a renewal whose answer got lost again with the token it still has", async () => {
+    let lost = true;
+    const { fetchFn, calls } = server((c) => {
+      if (c.url !== DISCOVERY.token_endpoint) return undefined;
+      if (lost) {
+        lost = false;
+        return { status: 502, json: {} };
+      }
+      return { json: { access_token: "at-new", refresh_token: "rt-new", expires_in: 14_400 } };
+    });
+    const store = memoryStore();
+    const tokens = new SessionTokens(saved, { fetchFn, store, now: () => 1_000_000 });
+    await expect(tokens.refresh()).rejects.not.toBeInstanceOf(SignedOutError);
+    expect(await tokens.refresh()).toBe("at-new");
+    expect(calls.map((c) => new URLSearchParams(c.body).get("refresh_token"))).toEqual(["rt-old", "rt-old"]);
+    // The server's own lifetime (4 hours here) decides when to renew next.
+    expect(JSON.parse(store.data.get(SESSION_KEY)!).tokens.expiresAt).toBe(1_000_000 + 14_400_000);
+  });
+
   it("doesn't end the sign-in when the server is only busy", async () => {
     const { fetchFn } = server((c) => (c.url === DISCOVERY.token_endpoint ? { status: 503, json: {} } : undefined));
     const tokens = new SessionTokens(saved, { fetchFn, store: memoryStore(), now: () => 1_000_000 });
