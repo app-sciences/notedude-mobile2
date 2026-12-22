@@ -23,7 +23,7 @@ const UNDO_MS = 6000;
 
 export default function NoteScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
-  const { notes, updateNote, deleteNote, restoreNote } = useNotes();
+  const { notes, updateNote, deleteNote, restoreNote, canDelete } = useNotes();
   const note = notes.find((n) => n.id === id);
   // Removed (archived, deleted, or blank on leave): nothing left to show.
   if (!note) return <Gone />;
@@ -35,6 +35,7 @@ export default function NoteScreen() {
       allNotes={notes}
       updateNote={updateNote}
       deleteNote={deleteNote}
+      canDelete={canDelete(note.id)}
       restoreNote={restoreNote}
     />
   );
@@ -56,9 +57,11 @@ interface EditorProps {
   readonly updateNote: (id: string, content: string) => void;
   readonly deleteNote: (id: string, options?: { fileGraceMs?: number }) => void;
   readonly restoreNote: (note: Note) => void;
+  /** Notes in your account can't be deleted from the phone; archive them instead (spec §3.5). */
+  readonly canDelete: boolean;
 }
 
-function NoteEditor({ note, fresh, allNotes, updateNote, deleteNote, restoreNote }: EditorProps) {
+function NoteEditor({ note, fresh, allNotes, updateNote, deleteNote, restoreNote, canDelete }: EditorProps) {
   const c = useTheme();
   const headerHeight = useHeaderHeight();
   const { show } = useStatus();
@@ -137,7 +140,7 @@ function NoteEditor({ note, fresh, allNotes, updateNote, deleteNote, restoreNote
     const archivedNow = isArchived({ content: textRef.current });
     Alert.alert(noteTitle(textRef.current, !!note.recording), undefined, [
       archivedNow ? { text: "Unarchive", onPress: unarchive } : { text: "Archive", onPress: archive },
-      { text: "Delete", style: "destructive", onPress: remove },
+      ...(canDelete ? [{ text: "Delete", style: "destructive" as const, onPress: remove }] : []),
       { text: "Cancel", style: "cancel" },
     ]);
   };

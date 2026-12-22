@@ -2,6 +2,7 @@
 // again from the account on start and on request, with an outbox of notes still to be sent.
 // Nothing from the sample store ever comes here.
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { AppState } from "react-native";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ConflictError, NotFoundError, SignedOutError } from "@/account/mcpClient";
@@ -42,28 +43,35 @@ export async function clearAccountCopy(): Promise<void> {
 
 interface Props {
   readonly children: ReactNode;
-  readonly backend: NotesBackend;
+  /** The account, or null while the sign-in has ended: the phone's copy shows and changes wait. */
+  readonly backend: NotesBackend | null;
   /** Called when the account no longer accepts the sign-in. */
   readonly onSignedOut: () => void;
   /** Wait after a change before sending, so typing sends one update (default 1.5 s). */
   readonly sendDelayMs?: number;
+  /** Waits before trying again after the account couldn't be reached. */
+  readonly retryMs?: readonly number[];
 }
 
-export function AccountNotesProvider({ children, backend, onSignedOut, sendDelayMs = 1500 }: Props) {
+export function AccountNotesProvider({ children, backend, onSignedOut, sendDelayMs = 1500, retryMs = RETRY_MS }: Props) {
   const { show } = useStatus();
   const [notes, setNotes] = useState<Note[]>([]);
   const [ops, setOps] = useState<Op[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [mismatch, setMismatch] = useState(false);
+  // The sign-in whose notes matched the phone's copy. Nothing is sent before that check (spec §5.1).
+  const [verified, setVerified] = useState<NotesBackend | null>(null);
   const [retry, setRetry] = useState(0);
+  const [readFailures, setReadFailures] = useState(0);
   const notesRef = useRef(notes);
   const opsRef = useRef(ops);
   useLayoutEffect(() => {
     notesRef.current = notes;
     opsRef.current = ops;
   }, [notes, ops]);
-  const copyRead = useRef(false);
+  const [copyRead, setCopyRead] = useState(false);
   const sending = useRef(false);
+  const lastRead = useRef(0);
 
   const fail = useCallback(
     (error: unknown) => {
@@ -77,23 +85,31 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
   );
 
   const refresh = useCallback(async () => {
+    if (!backend) return;
+    lastRead.current = Date.now();
     try {
       const server = await backend.listAllNotes();
       if (!sameAccount(notesRef.current, server)) {
+        setVerified(null);
         setMismatch(true);
         show({ message: "this is a different account · sign out to clear the phone's copy" }, 8000);
         return;
       }
       setMismatch(false);
+      setReadFailures(0);
+      setVerified(backend);
       setNotes(mergeServerNotes(notesRef.current, server, new Set(opsRef.current.map((o) => o.id))));
     } catch (error) {
-      if (!fail(error)) show({ message: "couldn't reach your account · showing the phone's copy" });
+      if (!fail(error)) {
+        setReadFailures((n) => n + 1);
+        show({ message: "couldn't reach your account · showing the phone's copy" });
+      }
     } finally {
       setLoaded(true);
     }
   }, [backend, fail, show]);
 
-  // Read the phone's copy, then the account.
+  // Read the phone's copy once.
   useEffect(() => {
     let alive = true;
     AsyncStorage.multiGet([ACCOUNT_NOTES_KEY, ACCOUNT_OUTBOX_KEY])
@@ -111,30 +127,49 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
         // An unreadable copy: start from the account.
       })
       .finally(() => {
-        copyRead.current = true;
-        if (alive) void refresh();
+        if (alive) setCopyRead(true);
       });
     return () => {
       alive = false;
     };
-  }, [refresh]);
+  }, []);
+
+  // Then read the account, again whenever the sign-in changes, and on coming back to the app.
+  useEffect(() => {
+    if (!copyRead || !backend) return;
+    const first = setTimeout(() => void refresh(), 0);
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active" && Date.now() - lastRead.current > 30_000) void refresh();
+    });
+    return () => {
+      clearTimeout(first);
+      sub.remove();
+    };
+  }, [copyRead, backend, refresh]);
+
+  // Couldn't read the account: try again a little later, so waiting changes go out once it answers.
+  useEffect(() => {
+    if (!backend || readFailures === 0) return;
+    const t = setTimeout(() => void refresh(), retryMs[Math.min(readFailures, retryMs.length) - 1]);
+    return () => clearTimeout(t);
+  }, [backend, readFailures, retryMs, refresh]);
 
   // Keep the copy.
   useEffect(() => {
-    if (!copyRead.current) return;
+    if (!copyRead) return;
     AsyncStorage.multiSet([
       [ACCOUNT_NOTES_KEY, JSON.stringify(notes)],
       [ACCOUNT_OUTBOX_KEY, JSON.stringify(ops)],
     ]).catch(() => {
       // Storage full: the changes stay in memory and in the outbox for this session.
     });
-  }, [notes, ops]);
+  }, [notes, ops, copyRead]);
 
   const patch = (id: string, change: (n: Note) => Note) =>
     setNotes((list) => list.map((n) => (n.id === id ? change(n) : n)));
 
   const flush = useCallback(async () => {
-    if (sending.current) return;
+    if (!backend || sending.current) return;
     sending.current = true;
     try {
       for (const op of [...opsRef.current]) {
@@ -189,11 +224,11 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
 
   // Send waiting notes a moment after the last change, and retry after a failure.
   useEffect(() => {
-    if (!loaded || mismatch || ops.length === 0) return;
-    const wait = retry === 0 ? sendDelayMs : RETRY_MS[Math.min(retry, RETRY_MS.length) - 1]!;
+    if (!backend || verified !== backend || ops.length === 0) return;
+    const wait = retry === 0 ? sendDelayMs : retryMs[Math.min(retry, retryMs.length) - 1]!;
     const timer = setTimeout(() => void flush(), wait);
     return () => clearTimeout(timer);
-  }, [ops, loaded, mismatch, retry, sendDelayMs, flush]);
+  }, [backend, verified, ops, retry, sendDelayMs, retryMs, flush]);
 
   const getNote = useCallback((id: string) => notesRef.current.find((n) => n.id === id), []);
 
@@ -249,12 +284,14 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
     setOps((o) => forget(o, id));
   }, []);
 
+  // Without a sign-in, the phone's copy is all there is to show.
+  const shown = loaded || (copyRead && !backend);
   const api = useMemo<NotesApi>(
     () => ({
       space: "account",
       recordingsFolder: ACCOUNT_RECORDINGS,
       notes,
-      loaded,
+      loaded: shown,
       pending: ops.length,
       accountMismatch: mismatch,
       canDelete,
@@ -265,7 +302,7 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
       restoreNote,
       deleteNote,
     }),
-    [notes, loaded, ops.length, mismatch, canDelete, refresh, getNote, createNote, updateNote, restoreNote, deleteNote],
+    [notes, shown, ops.length, mismatch, canDelete, refresh, getNote, createNote, updateNote, restoreNote, deleteNote],
   );
   return <NotesContext.Provider value={api}>{children}</NotesContext.Provider>;
 }

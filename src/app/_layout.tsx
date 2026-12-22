@@ -3,8 +3,9 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { FilterProvider } from "@/store/filter";
-import { NotesProvider } from "@/store/notes";
+import { platformDeps } from "@/account/platform";
+import { AccountProvider } from "@/store/account";
+import { NotesSpace } from "@/store/space";
 import { StatusProvider } from "@/store/status";
 import { useTheme } from "@/ui/theme";
 
@@ -14,9 +15,9 @@ export default function RootLayout() {
   if (!fontsLoaded) return null;
   return (
     <SafeAreaProvider>
-      <NotesProvider>
-        <FilterProvider>
-          <StatusProvider>
+      <StatusProvider>
+        <AccountProvider deps={platformDeps}>
+          <NotesSpace>
             <StatusBar style="auto" />
             <Stack
               screenOptions={{
@@ -30,10 +31,12 @@ export default function RootLayout() {
               <Stack.Screen name="index" options={{ headerShown: false, title: "Notes" }} />
               <Stack.Screen name="note/[id]" options={{ title: "", headerBackTitle: "Notes" }} />
               <Stack.Screen name="record" options={{ presentation: "fullScreenModal", headerShown: false, gestureEnabled: false }} />
+              <Stack.Screen name="account" options={{ presentation: "modal", title: "Account" }} />
+              <Stack.Screen name="oauth" options={{ headerShown: false }} />
             </Stack>
-          </StatusProvider>
-        </FilterProvider>
-      </NotesProvider>
+          </NotesSpace>
+        </AccountProvider>
+      </StatusProvider>
     </SafeAreaProvider>
   );
 }

@@ -20,6 +20,7 @@ import { tagGroups } from "@/domain/suggest";
 import { extractTags, isArchived } from "@/domain/tags";
 import { TASK_CYCLE, activeTaskList, nextTaskList, showTaskList, taskModeText } from "@/domain/taskMode";
 import { useFilter } from "@/store/filter";
+import { useAccount, type AccountState } from "@/store/account";
 import { useNotes } from "@/store/notes";
 import { fonts, useTheme } from "@/ui/theme";
 
@@ -44,10 +45,31 @@ function useNow(everyMs: number): number {
   return now;
 }
 
+/** The mode line with no search (spec §3.5): which notes these are and how many. */
+export function spaceText(
+  space: "sample" | "account",
+  state: AccountState,
+  mismatch: boolean,
+  notes: string,
+  pending: number,
+): string {
+  if (space === "sample") return `sample notes on this phone · ${notes}`;
+  if (mismatch) return "a different account · nothing is sent · sign out to clear";
+  if (state === "ended") return `sign-in ended · ${notes} on this phone`;
+  return `your notes · ${notes}${pending > 0 ? ` · ${pending} to send` : ""}`;
+}
+
 export default function Home() {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const { notes, loaded, createNote } = useNotes();
+  const { notes, loaded, createNote, space, pending, accountMismatch, refresh } = useNotes();
+  const account = useAccount();
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  };
   const { filter, setFilter } = useFilter();
   const [focused, setFocused] = useState(false);
   const input = useRef<TextInputInstance>(null);
@@ -89,7 +111,7 @@ export default function Home() {
       : taskList
         ? taskModeText(taskList, visible.length)
         : terms.length === 0
-        ? `on this phone · ${count(active.length)}`
+        ? spaceText(space, account.state, accountMismatch, count(active.length), pending)
         : `${terms.length > 1 ? "all of " : ""}${terms.join(" ")} · ${count(visible.length)}`;
 
   return (
@@ -98,11 +120,31 @@ export default function Home() {
         <Text style={[styles.wordmark, { color: c.text }]} accessibilityRole="header">
           note<Text style={{ color: c.accentText }}>_</Text>dude
         </Text>
+        {space === "sample" ? <Text style={[styles.space, { color: c.text2 }]}>sample notes</Text> : null}
+        <View style={styles.headerEnd}>
+          {account.state === "signedIn" ? (
+            <RoundButton icon="person-outline" label="Account" hint="Shows your account and Sign out" onPress={() => router.push("/account")} size={36} testID="account" />
+          ) : account.state === "ended" ? (
+            <RoundButton icon="person-outline" label="Account: sign-in ended" hint="Sign in again or sign out" onPress={() => router.push("/account")} size={36} selected testID="account" />
+          ) : account.state === "signedOut" ? (
+            <Pressable
+              onPress={() => void account.signIn()}
+              disabled={account.busy}
+              accessibilityRole="button"
+              accessibilityHint="Opens the notedude sign-in page, then shows your notes"
+              hitSlop={10}
+              testID="sign-in"
+            >
+              <Text style={[styles.signIn, { color: c.accentText }]}>{account.busy ? "Signing in…" : "Sign in"}</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
       <FlatList
         data={visible}
         keyExtractor={(n) => n.id}
         renderItem={({ item }) => <NoteRow note={item} now={now} onPress={openNote} />}
+        {...(space === "account" && account.state === "signedIn" ? { refreshing, onRefresh } : {})}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         style={styles.list}
@@ -191,7 +233,10 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8 },
+  header: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8, flexDirection: "row", alignItems: "baseline", gap: 10, minHeight: 52 },
+  space: { fontFamily: fonts.mono, fontSize: 13 },
+  headerEnd: { marginLeft: "auto", alignSelf: "center" },
+  signIn: { fontSize: 17, fontWeight: "600" },
   wordmark: { fontFamily: fonts.monoMedium, fontSize: 22 },
   list: { flex: 1 },
   empty: { padding: 32, alignItems: "center", gap: 12 },

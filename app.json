@@ -36,7 +36,10 @@
       "expo-web-browser",
       "expo-secure-store"
     ],
-    "scheme": "notedude",
+    "scheme": ["notedude", "app.notedude.mobile"],
+    "extra": {
+      "notedudeServer": "https://mcp.notedude.app"
+    },
     "experiments": {
       "typedRoutes": true
     }

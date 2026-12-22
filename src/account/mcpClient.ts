@@ -81,12 +81,8 @@ export class McpClient {
   async callTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
     let response = await this.#post(await this.#tokens.access(), name, args);
     if (response.status === 401) {
-      let fresh: string;
-      try {
-        fresh = await this.#tokens.refresh();
-      } catch {
-        throw new SignedOutError();
-      }
+      // A refused renewal throws SignedOutError; anything else (offline, busy) passes and is retried later.
+      const fresh = await this.#tokens.refresh();
       response = await this.#post(fresh, name, args);
       if (response.status === 401) throw new SignedOutError();
     }
