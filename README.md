@@ -39,6 +39,10 @@ Android works the same way with Expo Go from Google Play.
 - **Talk**: the mic starts recording at once. Pause as often as you like; Done saves a new note
   with the recording. Keep the app open while recording (phase 0).
 - **Listen**: open "Ideas for the Topics demo", press play, and tap any word to jump there.
+- **Your notes**: **Sign in** (top right) opens the notedude sign-in page and then shows your
+  account's notes, the same as app.notedude.app. The round button there opens Account with
+  **Sign out**, which goes back to the sample notes. Sample notes never go to your account.
+  This needs the notedude server release that accepts the app's return address (notedude_mcp #83).
 
 ## Develop
 
@@ -49,4 +53,9 @@ npx eslint .        # Expo's lint rules
 ```
 
 Code map: `src/app/` screens (Expo Router), `src/components/` UI pieces, `src/domain/` pure rules
-(tags, search, suggestions, editing), `src/store/` state and storage, `__tests__/` tests.
+(tags, search, suggestions, editing), `src/account/` sign-in and the server client, `src/store/` state
+and storage, `__tests__/` tests, `jest/` test helpers (a fake notedude server).
+
+The app talks to `https://mcp.notedude.app` (app.json `extra.notedudeServer`). To use the test server
+instead, start Expo with `EXPO_PUBLIC_NOTEDUDE_SERVER=<test server address>`. Tests never reach a real
+server.

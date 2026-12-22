@@ -104,15 +104,29 @@ access my notes."
   "sample notes on this phone · 12 notes".
 - **Sign in** opens the notedude sign-in page (Google) in the system's sign-in sheet and comes back to
   the app. Then the list shows **your notes** from your notedude account, the same notes as
-  app.notedude.app, and the header shows your initial in a round button.
-- The round button opens the **Account** sheet: the email you're signed in with, where the notes come
-  from ("notedude · app.notedude.app"), and **Sign out**.
-- **Sign out** forgets the sign-in and the phone's copy of your account's notes, and goes back to the
-  sample notes as you left them. If changes haven't reached your account yet, it asks first:
-  "2 changes haven't reached your account yet. Sign out anyway?" Otherwise it signs out at once.
-- How the sign-in works depends on the route chosen 12-22: Expo Go can't run Google's own sign-in
-  (Expo's docs: "can't be used in Expo Go because they require custom native code"), so either the
-  notedude server's sign-in page (works in Expo Go) or a development build (§6).
+  app.notedude.app, and the header shows a round account button. The mode line reads
+  "your notes · 509 notes", plus "· 2 to send" while changes wait.
+- How: Expo Go can't run Google's own sign-in (Expo's docs: "can't be used in Expo Go because they
+  require custom native code"), so the app signs in through the notedude server's own sign-in page
+  (OAuth 2.1 with PKCE, the same page Claude uses to connect). The page sends the person back to
+  Expo Go's link (`exp://<host>/--/oauth`) while testing, or to `app.notedude.mobile:/oauth` in a
+  build. If the sheet doesn't close by itself, the page shows a **Return to the app** link.
+- The round button opens the **Account** sheet: "Signed in to notedude", where the notes come from
+  (the server's host, "the same notes as app.notedude.app"), whether changes are waiting, and
+  **Sign out**. The server doesn't tell the app your email yet, so the sheet doesn't show it.
+- **Sign out** ends the sign-in on the server, forgets it on the phone, deletes the phone's copy of your
+  account's notes and recordings made while signed in, and goes back to the sample notes as you left
+  them. If changes haven't reached your account yet, it asks first: "2 changes haven't reached your
+  account yet. Sign out anyway?" Otherwise it signs out at once.
+- **Sign-in ended** (the server no longer accepts it): the phone's copy stays and changes keep waiting.
+  The account button is highlighted; the sheet offers **Sign in again** and Sign out.
+- Pull down the list to read your account again; it also reads again when you come back to the app.
+- **What goes to the account**: a new note goes once it has words besides tags (a voice note starts
+  with only the search's tags). Edits go a moment after you stop typing, with the version they started
+  from. If the note changed elsewhere meanwhile, the account's version stays and yours becomes a new
+  note marked "(phone copy)". A note deleted elsewhere comes back as a new note rather than losing
+  your edit. Notes in the account can't be **deleted** from the phone (archive them instead) and
+  can't be emptied. **Recordings stay on the phone** in this phase; the note's text goes to the account.
 
 ## 4. Tags without typing
 
@@ -235,8 +249,12 @@ Your account holds real notes, so nothing made for trying the app, and no test d
 
 - The phone keeps two separate stores: **sample** (the sample notes and anything made while signed
   out, AsyncStorage key `notedude:notes:v1`, as in phase 0) and **account** (a copy of your account's
-  notes and an outbox of changes not yet sent, keyed by your account id). Recordings follow the same
-  split: `Documents/recordings/` for sample notes, `Documents/account/<id>/recordings/` for yours.
+  notes, `notedude:account:notes:v1`, and an outbox of changes not yet sent,
+  `notedude:account:outbox:v1`). Recordings follow the same split: `Documents/recordings/` for sample
+  notes, `Documents/account/recordings/` for yours. The sign-in itself is in the Keychain.
+- **Nothing is sent before the account has been read** in this session and matches the phone's copy.
+  If the account signed in isn't the one the copy came from (none of the copy's notes are in it), the
+  app sends nothing and says "a different account · nothing is sent · sign out to clear".
 - There is **no way to move or copy** notes from the sample store into the account: no import, no
   "keep these notes" prompt, no merge on sign-in. A note made while signed out stays a sample note.
 - Sample notes are created only in the sample store, only on its first launch. The account store never
