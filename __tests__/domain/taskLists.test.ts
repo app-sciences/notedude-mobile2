@@ -17,6 +17,12 @@ describe("task lists", () => {
     }
   });
 
+  it("find older tags spelled with a hyphen, also next to a tag of the user's own", () => {
+    for (const tag of ["#tasks-near-term", "#tasks-short-term", "#tasks-long-term"]) {
+      expect(matchesTerms(`Call Sam #tasks-acme ${tag}`, ["#task"])).toBe(true);
+    }
+  });
+
   it("don't widen any other tag, or an older tag picked by itself", () => {
     expect(tagSpellings("#work")).toEqual(["#work"]);
     expect(matchesTerms("Call Sam #task", ["#tasks-inbox"])).toBe(false);
