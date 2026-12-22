@@ -15,6 +15,7 @@ describe("signing in through the notedude server (spec §3.5)", () => {
       authorization: `${SERVER}/oauth/authorize`,
       token: `${SERVER}/oauth/token`,
       registration: `${SERVER}/oauth/register`,
+      revocation: `${SERVER}/oauth/revoke`,
     });
     expect(calls).toHaveLength(1);
   });

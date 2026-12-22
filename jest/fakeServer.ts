@@ -31,6 +31,7 @@ export const DISCOVERY = {
   authorization_endpoint: `${SERVER}/oauth/authorize`,
   token_endpoint: `${SERVER}/oauth/token`,
   registration_endpoint: `${SERVER}/oauth/register`,
+  revocation_endpoint: `${SERVER}/oauth/revoke`,
 };
 
 export interface ServerNote {
@@ -69,3 +70,18 @@ export const toolError = (id: unknown, text: string) => ({
   id,
   result: { isError: true, content: [{ type: "text", text }] },
 });
+
+/** A secret store in memory, standing in for the Keychain. */
+export function memoryStore(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    data,
+    get: async (key: string) => data.get(key) ?? null,
+    set: async (key: string, value: string) => {
+      data.set(key, value);
+    },
+    remove: async (key: string) => {
+      data.delete(key);
+    },
+  };
+}

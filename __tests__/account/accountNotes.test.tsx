@@ -75,6 +75,25 @@ describe("your notes on the phone (spec §3.5, §5.1)", () => {
     expect(api.current.pending).toBe(0);
   });
 
+  it("keeps a voice note with only the search's tags on the phone until it has words", async () => {
+    const backend = fakeBackend();
+    const api = await mount(backend);
+    let id = "";
+    await act(async () => {
+      id = api.current.createNote("\n#work", { uri: "file:///rec.m4a", durationMs: 4000 });
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(backend.createNote).not.toHaveBeenCalled();
+    expect(api.current.pending).toBe(1);
+    await act(async () => api.current.updateNote(id, "Groceries\n#work"));
+    await waitFor(() => expect(backend.createNote).toHaveBeenCalledWith("Groceries\n#work"));
+  });
+
+  it("keeps recordings made while signed in apart from the sample ones", async () => {
+    const api = await mount(fakeBackend());
+    expect(api.current.recordingsFolder).toEqual(["account", "recordings"]);
+  });
+
   it("sends nothing for a blank new note that is dropped", async () => {
     const backend = fakeBackend();
     const api = await mount(backend);

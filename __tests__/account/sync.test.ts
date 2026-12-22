@@ -1,4 +1,5 @@
-import { afterSend, forget, markCreated, markEdited, mergeServerNotes, phoneCopy, type Op } from "@/account/sync";
+import {
+  readyToCreate, afterSend, forget, markCreated, markEdited, mergeServerNotes, phoneCopy, type Op } from "@/account/sync";
 import type { Note } from "@/domain/types";
 
 const note = (id: string, content: string, extra: Partial<Note> = {}): Note => ({
@@ -69,5 +70,14 @@ describe("keeping both versions on a conflict", () => {
   it("marks the phone's version in its first line", () => {
     expect(phoneCopy("Call Sam\nbring notes\n#work")).toBe("Call Sam (phone copy)\nbring notes\n#work");
     expect(phoneCopy("\n#work")).toBe("(phone copy)\n#work");
+  });
+});
+
+describe("readyToCreate", () => {
+  it("waits for words besides tags", () => {
+    expect(readyToCreate("")).toBe(false);
+    expect(readyToCreate("\n#work #task-today")).toBe(false);
+    expect(readyToCreate("Call Sam\n#work")).toBe(true);
+    expect(readyToCreate("#work call")).toBe(true);
   });
 });
