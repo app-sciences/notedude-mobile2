@@ -116,6 +116,19 @@ describe("the Account sheet and signing out (spec §3.5, §5.1)", () => {
     expect(JSON.parse((await AsyncStorage.getItem("notedude:notes:v1"))!)).toEqual(SAMPLE);
   });
 
+  it("ends the newest sign-in on the server, after the phone renewed it", async () => {
+    const account = fakeAccount();
+    await signedIn(account);
+    await waitFor(() => expect(screen.getByTestId("sign-out")).toBeTruthy());
+    // A renewal saved new tokens in the Keychain since the app started.
+    const saved = JSON.parse(account.store.data.get(SESSION_KEY)!);
+    account.store.data.set(SESSION_KEY, JSON.stringify({ ...saved, tokens: { ...saved.tokens, refreshToken: "rt-renewed" } }));
+    await fireEvent.press(screen.getByTestId("sign-out"));
+    await waitFor(() => expect(account.store.data.has(SESSION_KEY)).toBe(false));
+    const revoke = account.calls.find((c) => c.url === `${SERVER}/oauth/revoke`)!;
+    expect(new URLSearchParams(revoke.body).get("token")).toBe("rt-renewed");
+  });
+
   it("asks first when changes haven't reached the account yet", async () => {
     await AsyncStorage.setItem("notedude:account:notes:v1", JSON.stringify([
       { id: "r1", content: "Edited", createdAt: 1, updatedAt: 2, pinned: false, remoteId: "r1", remoteUpdatedAt: 1 },
