@@ -30,7 +30,10 @@ Android works the same way with Expo Go from Google Play.
 ## What to try
 
 - **Tags without typing**: tap tag chips above the search field to stack them (notes with all of
-  them), tap `#` for every tag with checkmarks, or type `#` and a letter in search.
+  them). The row starts with your five most recent tags, then the rest A to Z. The `#` button left of
+  the search field types `#` for you; letters after it filter the row.
+- **Tasks**: the checkbox button shows today's list, with today / todo / backlog chips to jump.
+  Tap it again for todo, then backlog, then back to all notes.
 - **Write**: the pencil makes a new note with the picked tags. In a note, the bar above the keyboard
   has a `#` key and your tags; typing `#ta` turns it into completions.
 - **Talk**: the mic starts recording at once. Pause as often as you like; Done saves a new note
