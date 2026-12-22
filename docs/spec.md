@@ -40,9 +40,12 @@ Top to bottom:
   the title (first line), a snippet (second line), and a meta line in Fira Code with the time, a
   recording length if the note has a recording, and the note's tags.
 - **Tag chip row**, just above the bottom bar so the thumb reaches it (§4.1).
-- **Bottom bar**: the search field (§4.2), a pencil button (new note) and a large mic button (record).
+- **Bottom bar**, left to right: the `#` button (§4.3), the Tasks button (§4.5), the search field (§4.2),
+  a pencil button (new note) and a large mic button (record). While the field has focus, the pencil and
+  mic give way to Cancel.
 - **Mode line**: one small line at the very bottom for state: "on this phone · 12 notes",
-  "all of #a #b · 3 notes", "typing #ta · tap a tag, or a space keeps it", or a message with undo.
+  "all of #a #b · 3 notes", "typing #ta · tap a tag, or a space keeps it",
+  "today · 3 tasks · ✓ again for todo", or a message with undo.
 
 The list **is** the search result. There's no separate search screen: typing or picking tags filters this
 list in place, and clearing the field shows everything again.
@@ -86,14 +89,10 @@ voice note (a computer voice, with known word timings) is there to try the liste
   "Type what it's about, or just keep the recording."
 - New notes from a recording inherit the active tag filter, like the pencil button does.
 
-### 3.4 Tag sheet
+### 3.4 Tag sheet (removed)
 
-- A native bottom sheet opened by the `#` chip.
-- A filter box at the top ("Filter tags"), then **all** tags, most recently used first, each with its
-  note count and a checkmark when picked.
-- Tapping a row toggles it (multi-select). The bottom button reads "Show N notes" with the live count
-  for the picked set, and applies it. "Clear" unpicks all.
-- Swiping the sheet down cancels: the filter stays as it was.
+Removed 12-22 (issue #7): the tall sheet was hard to filter and covered the search field. The `#` button
+and the filtering chip row (§4.3) replace it.
 
 ## 4. Tags without typing
 
@@ -101,14 +100,15 @@ Tags are words in the note text (`#task-today`), exactly as in the web app. A no
 
 ### 4.1 Tag chip row (Home)
 
-- A horizontally scrolling row of tag chips: the most recently used tags first (same order as the web
-  app's tag dropdown: by the newest note carrying each tag).
+- A horizontally scrolling row of tag chips: the **five most recently used** tags first (by the newest
+  note carrying each tag, as in the web app's tag dropdown), then **every other tag A to Z**. A thin
+  divider separates the two groups.
 - Tapping a chip **adds** it to the filter, and tapping a picked chip removes it. You can stack as
   many tags as you like.
 - The row's order doesn't change while you look at it, and picking a chip doesn't move it.
   Picked chips are filled with the accent.
-- The last chip is `#`, which opens the tag sheet (§3.4) with every tag.
 - When the search field holds a partial tag (`#ta`), the row shows only matching tags (§4.3).
+- When a task list is picked, the row shows the task list chips instead (§4.5).
 
 ### 4.2 Search field
 
@@ -126,8 +126,13 @@ only a whole tag (`#work` doesn't match `#workshop`). So two picked tags mean "n
 
 ### 4.3 Tag suggestions while typing
 
-- In the search field: typing `#` and letters filters the chip row to matching tags (tags that start
-  with the letters first, then tags that contain them). Tapping one turns the partial word into a tag chip.
+- The **`#` button**, left of the search field, is always there. Tapping it puts the cursor in the
+  search field and types `#` (after a space if the field has words), so the chip row shows every tag.
+  Letters typed after it filter the row. The row sits just above the field and never covers it.
+- Typing `#` and letters filters the chip row to the tags that contain the letters. Order: the five most
+  recently used of them first, then the rest A to Z, where tags that start with the letters come before
+  tags that only contain them. `#archived` is offered too (last) when there are archived notes.
+  Tapping a chip turns the partial word into a tag chip. Tap `#` again for another tag.
 - In a note: a bar sits above the keyboard. When the cursor is right after `#` + letters, the bar shows
   matching tags; tapping one completes the word and adds a space. Otherwise the bar shows a `#` key
   (on both iPhone and Android `#` is hidden on the second symbols page) and the most recent tags,
@@ -148,7 +153,30 @@ a new task goes there unless the user says otherwise.
 | done | `#task-done` | `#tasks-done` |
 
 Filtering by a list's tag also finds notes under its older tags. The app never rewrites an older tag.
-Phase 0 has no task screens; the lists are ordinary tags in the chip row.
+The lists are ordinary tags; the Tasks button (§4.5) gets to them in one tap.
+
+### 4.5 Tasks button
+
+Task tags start with `t` and sit deep in an A-to-Z list, so they get their own button.
+
+- A round button with a checkbox icon, between `#` and the search field. It is lit while a list shows.
+- **First tap** shows today's list: the filter gets `#task-today`, which sits in the search field like
+  any tag chip, and the chip row turns into three chips, **today, todo, backlog**, each with its count,
+  with today lit.
+- **Tap a chip** to jump to that list. **Tap the Tasks button again** to move on:
+  today → todo → backlog → off. Off removes the list's tag, and the row shows tags again.
+- The search field's × clears everything, as always. Removing the list's tag chip (its × or backspace)
+  also leaves the lists.
+- Other picked tags and words stay when switching lists (`#work` and today's list = today's work tasks).
+  The counts follow them.
+- Picking a list's tag any other way (the chip row, typing `#task-today`, or an older tag such as
+  `#tasks-today`) also shows the three chips. Switching puts the new list's tag where the old one sat.
+- done (`#task-done`) is not in the cycle; it stays an ordinary tag.
+- A new note from the pencil or the mic while a list shows lands in that list (it inherits the picked tags).
+- The mode line explains the cycle: "today · 3 tasks · ✓ again for todo", "todo · 5 tasks · ✓ again for
+  backlog", "backlog · 12 tasks · ✓ again to close". No first-launch bubble unless testing shows a need.
+- Fit: on the smallest current iPhone (375 points wide: iPhone SE, 13 mini) the search field keeps at
+  least 120 points beside `#`, Tasks, the pencil and the mic.
 
 ## 5. Data (phase 0: on the phone only)
 
@@ -186,7 +214,7 @@ player instead.
 
 | Phase | Runs in | What |
 |---|---|---|
-| 0 (this) | Expo Go | Home with search, chips and tag sheet; note editor with tag bar; record and keep audio; player; listen view for notes that have word timings; data on the phone. |
+| 0 (this) | Expo Go | Home with search, the `#` button, a filtering chip row and the Tasks button; note editor with tag bar; record and keep audio; player; listen view for notes that have word timings; data on the phone. |
 | 1 | Development build | On-device transcription with word timings (`expo-speech-recognition`, which records and transcribes in one go), recording with the screen locked, the home screen widget, Control Center / Action Button / Lock Screen start, Live Activity, share sheet. |
 | 2 | Development build | Sign in (Google), sync with the web app's Firestore, recordings to Storage, offline outbox. |
 | 3 | | Task triage, Topics (read-only), iPad two panes, settings ("start talking when the app opens"), hardware keyboard keys. |
@@ -204,9 +232,11 @@ can type), recording stops if you leave the app, and notes don't sync.
 ## 8. Testing
 
 - Unit tests (Jest, `jest-expo`) for every domain rule: tag extraction and order, matching, the filter
-  model (add, remove, backspace, partial tag), suggestions, caret tag completion, listen-view word lookup.
+  model (add, remove, backspace, partial tag, the `#` button), chip and suggestion order, the task list
+  cycle, caret tag completion, listen-view word lookup.
 - Component tests (React Native Testing Library) for the chip row, the search field with tag chips,
-  the tag sheet's multi-select and count, and the note tag bar.
+  the `#` and Tasks buttons on Home, and the note tag bar.
+- A screenshot check of Home at 375 × 667 points (the smallest current iPhone) for the bottom bar's fit.
 - Type check (`tsc --noEmit`) and lint in CI on every push and pull request.
 - On a real phone, by hand, each release: record 2 minutes with pauses, Done, play back, seek; deny the
   microphone and see the explanation; dark and light; large text.
