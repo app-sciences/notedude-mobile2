@@ -142,7 +142,7 @@ a new task goes there unless the user says otherwise.
 
 | List | Tag | Older tags that still mean it |
 |---|---|---|
-| backlog | `#task` | `#tasks-inbox`, `#tasks-nearterm`, `#tasks-shortterm`, `#tasks-longterm`, `#tasks-backlog`, `#task-backlog` |
+| backlog | `#task` | `#tasks-inbox`, `#tasks-nearterm`, `#tasks-shortterm`, `#tasks-longterm` (also spelled `-near-term`, `-short-term`, `-long-term`), `#tasks-backlog`, `#task-backlog` |
 | todo | `#task-todo` | `#tasks-todo` |
 | today | `#task-today` | `#tasks-today` |
 | done | `#task-done` | `#tasks-done` |
