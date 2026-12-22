@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { forwardRef, useRef } from "react";
+import { forwardRef, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
 
 import type { Filter } from "@/domain/types";
@@ -25,10 +25,11 @@ export const SearchField = forwardRef<TextInputInstance, Props>(function SearchF
   const scroller = useRef<ScrollViewInstance>(null);
   // While typing, keep the cursor in view; otherwise show the picked tags from the start.
   const focused = useRef(false);
+  // Tag chips show their × only while typing, when the pencil and mic make way and there is room.
+  const [editing, setEditing] = useState(false);
   const hasContent = filter.tags.length > 0 || filter.text !== "";
   return (
     <View style={[styles.field, { backgroundColor: c.surface, borderColor: c.border }]}>
-      <Ionicons name="search" size={18} color={c.text3} style={styles.icon} />
       <ScrollView
         ref={scroller}
         horizontal
@@ -51,7 +52,7 @@ export const SearchField = forwardRef<TextInputInstance, Props>(function SearchF
             style={[styles.token, { backgroundColor: c.accentBg }]}
           >
             <Text style={[styles.tokenText, { color: c.accentText }]}>{tag}</Text>
-            <Ionicons name="close" size={14} color={c.accentText} />
+            {editing ? <Ionicons name="close" size={14} color={c.accentText} /> : null}
           </Pressable>
         ))}
         <TextInput
@@ -63,11 +64,13 @@ export const SearchField = forwardRef<TextInputInstance, Props>(function SearchF
           }}
           onFocus={() => {
             focused.current = true;
+            setEditing(true);
             scroller.current?.scrollToEnd({ animated: true });
             onFocus?.();
           }}
           onBlur={() => {
             focused.current = false;
+            setEditing(false);
             scroller.current?.scrollTo({ x: 0, animated: true });
             onBlur?.();
           }}
@@ -91,12 +94,11 @@ export const SearchField = forwardRef<TextInputInstance, Props>(function SearchF
 });
 
 const styles = StyleSheet.create({
-  field: { flex: 1, minHeight: 48, borderRadius: 24, borderWidth: 1, flexDirection: "row", alignItems: "center", paddingLeft: 14 },
-  icon: { marginRight: 6 },
+  field: { flex: 1, minHeight: 48, borderRadius: 24, borderWidth: 1, flexDirection: "row", alignItems: "center", paddingLeft: 8 },
   scroll: { flex: 1 },
   inner: { alignItems: "center", gap: 6, paddingRight: 8, flexGrow: 1 },
-  token: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 14, paddingHorizontal: 10, minHeight: 30 },
+  token: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 14, paddingHorizontal: 8, minHeight: 30 },
   tokenText: { fontFamily: fonts.mono, fontSize: 13 },
-  input: { flexGrow: 1, minWidth: 90, fontSize: 16, paddingVertical: 10 },
-  clear: { paddingHorizontal: 12, minHeight: 44, justifyContent: "center" },
+  input: { flexGrow: 1, width: 0, minWidth: 90, fontSize: 16, paddingVertical: 10, paddingLeft: 6 },
+  clear: { paddingHorizontal: 8, minHeight: 44, justifyContent: "center" },
 });

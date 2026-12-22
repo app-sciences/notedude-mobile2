@@ -1,6 +1,8 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View, type TextInputInstance } from "react-native";
+import {
+  FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type TextInputInstance,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ModeLine } from "@/components/ModeLine";
@@ -8,14 +10,29 @@ import { NoteRow } from "@/components/NoteRow";
 import { RoundButton } from "@/components/RoundButton";
 import { SearchField } from "@/components/SearchField";
 import { TagChipRow } from "@/components/TagChipRow";
-import { EMPTY_FILTER, backspace, completePartial, isFilterEmpty, partialTag, removeTag, setText, toggleTag } from "@/domain/filter";
+import { TaskListChips } from "@/components/TaskListChips";
+import {
+  EMPTY_FILTER, backspace, completePartial, isFilterEmpty, partialTag, removeTag, setText, startTag, toggleTag,
+} from "@/domain/filter";
 import { inheritedContent } from "@/domain/notes";
 import { filterTerms, visibleNotes } from "@/domain/query";
-import { suggestTags } from "@/domain/suggest";
+import { tagGroups } from "@/domain/suggest";
 import { extractTags, isArchived } from "@/domain/tags";
+import { TASK_CYCLE, activeTaskList, nextTaskList, showTaskList, taskModeText } from "@/domain/taskMode";
 import { useFilter } from "@/store/filter";
 import { useNotes } from "@/store/notes";
 import { fonts, useTheme } from "@/ui/theme";
+
+/**
+ * Bottom bar sizes (spec §4.5, fit). Below 400 points wide (iPhone SE, mini, and the 6.1" models) the
+ * `#` and Tasks buttons draw at 40 with a bigger touch area, the mic at 56, and the gaps shrink, so the
+ * search field still shows a tag chip such as #task-today in full.
+ */
+function barSizes(width: number) {
+  return width < 400
+    ? { side: 40, sideSlop: 3, pencil: 44, mic: 56, gap: 6, pad: 10 }
+    : { side: 44, sideSlop: 0, pencil: 44, mic: 60, gap: 8, pad: 12 };
+}
 
 /** The time, refreshed every `everyMs`, for "5m"-style labels. */
 function useNow(everyMs: number): number {
@@ -35,14 +52,26 @@ export default function Home() {
   const [focused, setFocused] = useState(false);
   const input = useRef<TextInputInstance>(null);
   const now = useNow(60_000);
+  const bar = barSizes(useWindowDimensions().width);
 
   const active = useMemo(() => notes.filter((n) => !isArchived(n)), [notes]);
   const usage = useMemo(() => extractTags(active), [active]);
   const visible = useMemo(() => visibleNotes(notes, filter), [notes, filter]);
   const partial = partialTag(filter.text);
+  const taskList = activeTaskList(filter.tags);
 
-  const chipTags = partial !== null ? suggestTags(usage, partial, filter.tags) : usage.map((u) => u.tag);
+  // Chip row (spec §4.1, §4.3, §4.5): suggestions while a tag is typed, else the task lists while one
+  // shows, else every tag.
+  const groups = tagGroups(usage, partial, partial !== null ? filter.tags : [], { archived: active.length < notes.length });
   const onChip = (tag: string) => setFilter((f) => (partialTag(f.text) !== null ? completePartial(f, tag) : toggleTag(f, tag)));
+  const taskCounts = useMemo(
+    () => (taskList ? TASK_CYCLE.map((list) => ({ list, count: visibleNotes(notes, showTaskList(filter, list)).length })) : []),
+    [taskList, notes, filter],
+  );
+  const pickTag = () => {
+    setFilter((f) => startTag(f));
+    input.current?.focus();
+  };
 
   const openNote = useCallback((id: string) => router.push({ pathname: "/note/[id]", params: { id } }), []);
   const newNote = () => {
@@ -57,7 +86,9 @@ export default function Home() {
     ? "loading…"
     : partial !== null
       ? `typing ${partial} · tap a tag, or a space keeps it`
-      : terms.length === 0
+      : taskList
+        ? taskModeText(taskList, visible.length)
+        : terms.length === 0
         ? `on this phone · ${count(active.length)}`
         : `${terms.length > 1 ? "all of " : ""}${terms.join(" ")} · ${count(visible.length)}`;
 
@@ -93,14 +124,41 @@ export default function Home() {
       />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <View style={[styles.bottom, { borderTopColor: c.border, backgroundColor: c.bg }]}>
-          <TagChipRow
-            tags={chipTags}
-            picked={partial !== null ? [] : filter.tags}
-            onPress={onChip}
-            onOpenAll={() => router.push("/tags")}
-            emptyLabel={partial !== null ? "no tag like that yet" : "no tags yet"}
-          />
-          <View style={styles.bar}>
+          {partial === null && taskList ? (
+            <TaskListChips
+              lists={taskCounts}
+              active={taskList}
+              onPick={(list) => setFilter((f) => showTaskList(f, list))}
+            />
+          ) : (
+            <TagChipRow
+              tags={groups.tags}
+              recentCount={groups.recentCount}
+              picked={partial !== null ? [] : filter.tags}
+              onPress={onChip}
+              emptyLabel={partial !== null ? "no tag like that yet" : "no tags yet"}
+            />
+          )}
+          <View style={[styles.bar, { gap: bar.gap, paddingHorizontal: bar.pad }]}>
+            <RoundButton
+              glyph="#"
+              label="Pick a tag"
+              hint="Types # in the search field and shows every tag"
+              onPress={pickTag}
+              size={bar.side}
+              hitSlop={bar.sideSlop}
+              testID="pick-tag"
+            />
+            <RoundButton
+              icon="checkbox-outline"
+              label="Tasks"
+              hint="Shows today, then todo, then backlog, then closes"
+              onPress={() => setFilter((f) => nextTaskList(f))}
+              selected={taskList !== undefined}
+              size={bar.side}
+              hitSlop={bar.sideSlop}
+              testID="tasks"
+            />
             <SearchField
               ref={input}
               filter={filter}
@@ -117,8 +175,8 @@ export default function Home() {
               </Pressable>
             ) : (
               <>
-                <RoundButton icon="create-outline" label="New note" onPress={newNote} testID="new-note" />
-                <RoundButton icon="mic" label="Record a voice note" onPress={() => router.push("/record")} size={60} filled testID="record" />
+                <RoundButton icon="create-outline" label="New note" onPress={newNote} size={bar.pencil} testID="new-note" />
+                <RoundButton icon="mic" label="Record a voice note" onPress={() => router.push("/record")} size={bar.mic} filled testID="record" />
               </>
             )}
           </View>
@@ -140,7 +198,7 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 16, textAlign: "center" },
   emptyAction: { fontSize: 16, fontWeight: "600" },
   bottom: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 10 },
-  bar: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16 },
+  bar: { flexDirection: "row", alignItems: "center" },
   cancel: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
   cancelText: { fontSize: 16 },
 });

@@ -30,16 +30,6 @@ export default function RootLayout() {
               <Stack.Screen name="index" options={{ headerShown: false, title: "Notes" }} />
               <Stack.Screen name="note/[id]" options={{ title: "", headerBackTitle: "Notes" }} />
               <Stack.Screen name="record" options={{ presentation: "fullScreenModal", headerShown: false, gestureEnabled: false }} />
-              <Stack.Screen
-                name="tags"
-                options={{
-                  presentation: "formSheet",
-                  headerShown: false,
-                  sheetAllowedDetents: [0.7, 1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 24,
-                }}
-              />
             </Stack>
           </StatusProvider>
         </FilterProvider>

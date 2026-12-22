@@ -1,22 +1,24 @@
-import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { Chip } from "@/components/Chip";
 import { fonts, useTheme } from "@/ui/theme";
 
 interface Props {
   /** Tags in display order. */
   readonly tags: readonly string[];
+  /** How many of `tags` are the recent group; a divider follows them when more tags come after. */
+  readonly recentCount?: number;
   /** Tags currently picked (shown filled). */
   readonly picked: readonly string[];
   readonly onPress: (tag: string) => void;
-  /** Opens the tag sheet with every tag. */
-  readonly onOpenAll: () => void;
   /** Shown instead of the tags when there are none to show. */
   readonly emptyLabel?: string;
 }
 
-/** A horizontally scrolling row of tag chips with a `#` chip at the end for all tags. */
-export function TagChipRow({ tags, picked, onPress, onOpenAll, emptyLabel }: Props) {
+/** A horizontally scrolling row of tag chips: recent tags, a thin divider, then the rest (spec §4.1). */
+export function TagChipRow({ tags, recentCount = 0, picked, onPress, emptyLabel }: Props) {
   const c = useTheme();
+  const divider = recentCount > 0 && recentCount < tags.length;
   return (
     <ScrollView
       horizontal
@@ -28,45 +30,21 @@ export function TagChipRow({ tags, picked, onPress, onOpenAll, emptyLabel }: Pro
       {tags.length === 0 && emptyLabel ? (
         <Text style={[styles.empty, { color: c.text3 }]}>{emptyLabel}</Text>
       ) : null}
-      {tags.map((tag) => {
-        const on = picked.includes(tag);
-        return (
-          <Pressable
-            key={tag}
-            onPress={() => onPress(tag)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={on ? `${tag}, picked` : tag}
-            testID={`chip-${tag}`}
-            style={({ pressed }) => [
-              styles.chip,
-              { backgroundColor: on ? c.accentBg : c.surface, borderColor: on ? c.accent : c.border },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.label, { color: on ? c.accentText : c.text2 }]}>{tag}</Text>
-          </Pressable>
-        );
-      })}
-      <Pressable
-        onPress={onOpenAll}
-        accessibilityRole="button"
-        accessibilityLabel="All tags"
-        testID="chip-all-tags"
-        style={({ pressed }) => [styles.chip, styles.hash, { borderColor: c.border }, pressed && styles.pressed]}
-      >
-        <Text style={[styles.label, styles.hashLabel, { color: c.text }]}>#</Text>
-      </Pressable>
+      {tags.map((tag, i) => (
+        <View key={tag} style={styles.item}>
+          {divider && i === recentCount ? (
+            <View style={[styles.divider, { backgroundColor: c.border }]} testID="chip-divider" />
+          ) : null}
+          <Chip label={tag} selected={picked.includes(tag)} onPress={() => onPress(tag)} testID={`chip-${tag}`} />
+        </View>
+      ))}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { paddingHorizontal: 16, gap: 8, alignItems: "center" },
-  chip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, justifyContent: "center" },
-  hash: { minWidth: 44, alignItems: "center", backgroundColor: "transparent" },
-  label: { fontFamily: fonts.mono, fontSize: 13 },
-  hashLabel: { fontFamily: fonts.monoMedium, fontSize: 16 },
+  row: { paddingHorizontal: 12, gap: 8, alignItems: "center", minHeight: 36 },
+  item: { flexDirection: "row", alignItems: "center", gap: 8 },
+  divider: { width: StyleSheet.hairlineWidth * 2, height: 22, marginHorizontal: 2 },
   empty: { fontFamily: fonts.mono, fontSize: 13, paddingVertical: 8 },
-  pressed: { opacity: 0.6 },
 });

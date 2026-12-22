@@ -48,3 +48,15 @@ export function completePartial(filter: Filter, tag: string): Filter {
   const text = partial === null ? filter.text : filter.text.slice(0, filter.text.length - partial.length);
   return addTag({ ...filter, text }, tag);
 }
+
+/**
+ * The `#` button (spec §4.3): start typing a tag at the end of the field. A tag already being typed
+ * becomes a chip first; a bare `#` being typed is left as it is.
+ */
+export function startTag(filter: Filter): Filter {
+  const partial = partialTag(filter.text);
+  if (partial === "#") return filter;
+  const f = partial === null ? filter : setText(filter, `${filter.text} `);
+  const base = f.text === "" || /\s$/.test(f.text) ? f.text : `${f.text} `;
+  return { ...f, text: `${base}#` };
+}
