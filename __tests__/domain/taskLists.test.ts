@@ -18,8 +18,8 @@ describe("task lists", () => {
   });
 
   it("find older tags spelled with a hyphen, also next to a tag of the user's own", () => {
-    for (const tag of ["#tasks-near-term", "#tasks-short-term", "#tasks-long-term"]) {
-      expect(matchesTerms(`Call Sam #tasks-acme ${tag}`, ["#task"])).toBe(true);
+    for (const [tag, list] of [["#tasks-near-term", "#task-todo"], ["#tasks-short-term", "#task"], ["#tasks-long-term", "#task"]]) {
+      expect(matchesTerms(`Call Sam #tasks-acme ${tag}`, [list!])).toBe(true);
     }
   });
 
