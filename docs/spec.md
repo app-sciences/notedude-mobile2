@@ -45,7 +45,7 @@ Top to bottom:
   mic give way to Cancel.
 - **Mode line**: one small line at the very bottom for state: "on this phone · 12 notes",
   "all of #a #b · 3 notes", "typing #ta · tap a tag, or a space keeps it",
-  "today · 3 tasks · ✓ again for todo", or a message with undo.
+  "today · 3 tasks · ☑ again for todo", or a message with undo.
 
 The list **is** the search result. There's no separate search screen: typing or picking tags filters this
 list in place, and clearing the field shows everything again.
@@ -113,7 +113,9 @@ Tags are words in the note text (`#task-today`), exactly as in the web app. A no
 ### 4.2 Search field
 
 - Lives at the bottom, under the thumb. The placeholder is "Search or #tag".
-- Picked tags sit **inside the field** as chips with an ×. The rest of the field takes words.
+- Picked tags sit **inside the field** as chips; tapping one removes it. Chips show an × while the
+  field has focus (the pencil and mic make way then, so there is room). The rest of the field takes
+  words. The field has no magnifier icon: the `#` button beside it and the placeholder say what it is.
 - Backspace in an empty field removes the last tag chip.
 - Typing a space after a `#word` turns it into a tag chip, even for a tag no note has yet.
 - While the field has focus it scrolls to the cursor; otherwise it shows the tag chips from the start.
@@ -173,10 +175,12 @@ Task tags start with `t` and sit deep in an A-to-Z list, so they get their own b
   `#tasks-today`) also shows the three chips. Switching puts the new list's tag where the old one sat.
 - done (`#task-done`) is not in the cycle; it stays an ordinary tag.
 - A new note from the pencil or the mic while a list shows lands in that list (it inherits the picked tags).
-- The mode line explains the cycle: "today · 3 tasks · ✓ again for todo", "todo · 5 tasks · ✓ again for
-  backlog", "backlog · 12 tasks · ✓ again to close". No first-launch bubble unless testing shows a need.
-- Fit: on the smallest current iPhone (375 points wide: iPhone SE, 13 mini) the search field keeps at
-  least 120 points beside `#`, Tasks, the pencil and the mic.
+- The mode line explains the cycle: "today · 3 tasks · ☑ again for todo", "todo · 5 tasks · ☑ again for
+  backlog", "backlog · 12 tasks · ☑ again to close", where ☑ is drawn as the Tasks button's own icon
+  (screen readers hear "Tasks"). No first-launch bubble unless testing shows a need.
+- Fit: on the smallest current iPhone (375 points wide: iPhone SE, 13 mini) the search field shows a tag
+  chip such as `#task-today` in full beside `#`, Tasks, the pencil and the mic. Below 400 points wide,
+  `#` and Tasks draw at 40 points (with a 46-point touch area), the mic at 56, and the gaps shrink.
 
 ## 5. Data (phase 0: on the phone only)
 
