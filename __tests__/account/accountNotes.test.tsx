@@ -39,7 +39,7 @@ async function mount(backend: NotesBackend, onSignedOut = jest.fn()) {
   }
   await render(
     <StatusProvider>
-      <AccountNotesProvider backend={backend} sendDelayMs={0} onSignedOut={onSignedOut}>
+      <AccountNotesProvider backend={backend} sendDelayMs={0} retryMs={[10]} onSignedOut={onSignedOut}>
         <Probe />
       </AccountNotesProvider>
     </StatusProvider>,
@@ -144,6 +144,37 @@ describe("your notes on the phone (spec §3.5, §5.1)", () => {
     expect(backend.updateNote).not.toHaveBeenCalled();
     expect(api.current.accountMismatch).toBe(true);
     expect(api.current.notes.map((n) => n.id)).toEqual(["mine"]);
+  });
+
+  it("sends nothing before the account has been read, and sends once it answers again", async () => {
+    await AsyncStorage.setItem("notedude:account:notes:v1", JSON.stringify([remote("r1", "Edited offline", 1000)]));
+    await AsyncStorage.setItem("notedude:account:outbox:v1", JSON.stringify([{ kind: "update", id: "r1" }]));
+    const backend = fakeBackend([remote("r1", "Old", 1000)]);
+    backend.listAllNotes.mockRejectedValueOnce(new TypeError("Network request failed"));
+    await mount(backend);
+    expect(backend.updateNote).not.toHaveBeenCalled();
+    await waitFor(() => expect(backend.listAllNotes).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(backend.updateNote).toHaveBeenCalledWith("r1", "Edited offline", 1000));
+  });
+
+  it("shows the phone's copy and holds changes while the sign-in has ended", async () => {
+    await AsyncStorage.setItem("notedude:account:notes:v1", JSON.stringify([remote("r1", "Kept", 1000)]));
+    const api: { current: NotesApi | null } = { current: null };
+    function Probe() {
+      api.current = useNotes();
+      return null;
+    }
+    await render(
+      <StatusProvider>
+        <AccountNotesProvider backend={null} sendDelayMs={0} onSignedOut={jest.fn()}>
+          <Probe />
+        </AccountNotesProvider>
+      </StatusProvider>,
+    );
+    await waitFor(() => expect(api.current?.loaded).toBe(true));
+    await act(async () => api.current!.updateNote("r1", "Kept, edited"));
+    expect(api.current!.pending).toBe(1);
+    expect(JSON.parse((await AsyncStorage.getItem("notedude:account:outbox:v1"))!)).toEqual([{ kind: "update", id: "r1" }]);
   });
 
   it("tells the app when the sign-in has ended", async () => {

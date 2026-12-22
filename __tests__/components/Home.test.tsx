@@ -3,9 +3,12 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import Home from "@/app/index";
 import type { Note } from "@/domain/types";
+import { AccountProvider } from "@/store/account";
 import { FilterProvider } from "@/store/filter";
 import { NotesProvider } from "@/store/notes";
 import { StatusProvider } from "@/store/status";
+
+import { fakeAccount } from "../../jest/fakeAccount";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() } }));
 
@@ -20,16 +23,18 @@ const NOTES = [
   note("old", "Old list\n#travel #archived", 100),
 ];
 
-function renderHome() {
+function renderHome(notes: Note[] = NOTES) {
   return render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <NotesProvider initial={NOTES}>
-        <FilterProvider>
-          <StatusProvider>
-            <Home />
-          </StatusProvider>
-        </FilterProvider>
-      </NotesProvider>
+      <StatusProvider>
+        <AccountProvider deps={fakeAccount().deps}>
+          <NotesProvider initial={notes}>
+            <FilterProvider>
+              <Home />
+            </FilterProvider>
+          </NotesProvider>
+        </AccountProvider>
+      </StatusProvider>
     </SafeAreaProvider>,
   );
 }
@@ -40,7 +45,7 @@ describe("Home", () => {
   it("lists active notes and hides archived ones", async () => {
     await renderHome();
     expect(listed()).toEqual(["note-sam", "note-pricing", "note-lisbon", "note-topics", "note-bike"]);
-    expect(screen.getByText("on this phone · 5 notes")).toBeTruthy();
+    expect(screen.getByText("sample notes on this phone · 5 notes")).toBeTruthy();
   });
 
   it("stacks tag chips: two tags show notes that have both", async () => {
@@ -95,17 +100,7 @@ describe("Home", () => {
       note("b", "#e4 #e5", 800),
       note("c", "#zz #aa #mm", 100),
     ];
-    await render(
-      <SafeAreaProvider initialMetrics={metrics}>
-        <NotesProvider initial={many}>
-          <FilterProvider>
-            <StatusProvider>
-              <Home />
-            </StatusProvider>
-          </FilterProvider>
-        </NotesProvider>
-      </SafeAreaProvider>,
-    );
+    await renderHome(many);
     const row = screen.getByTestId("tag-chip-row");
     const ids = within(row).getAllByRole("button").map((b) => b.props.testID);
     expect(ids).toEqual(["chip-#e1", "chip-#e2", "chip-#e3", "chip-#e4", "chip-#e5", "chip-#aa", "chip-#mm", "chip-#zz"]);

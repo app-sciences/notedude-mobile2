@@ -69,6 +69,13 @@ describe("talking to the notedude server (spec §5.1)", () => {
     await expect(new McpClient({ server: SERVER, tokens: tokens(), fetchFn }).listAllNotes()).rejects.toBeInstanceOf(SignedOutError);
   });
 
+  it("passes on a renewal that failed for another reason, without ending the sign-in", async () => {
+    const busy = { access: async () => "at", refresh: async () => Promise.reject(new TypeError("Network request failed")) };
+    const { fetchFn } = fakeFetch(() => ({ status: 401, json: { error: "invalid_token" } }));
+    const error = await new McpClient({ server: SERVER, tokens: busy, fetchFn }).listAllNotes().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(TypeError);
+  });
+
   it("creates a note and returns it as the server stored it", async () => {
     const { fetchFn, calls } = fakeFetch((c) => ({ json: toolResult(rpc(c).id, { note: serverNote("n1", "Hello\n#work", 3000) }) }));
     const note = await new McpClient({ server: SERVER, tokens: tokens(), fetchFn }).createNote("Hello\n#work");
