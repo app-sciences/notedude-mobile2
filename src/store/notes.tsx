@@ -6,11 +6,22 @@ import { newId } from "@/domain/notes";
 import type { Note, Recording } from "@/domain/types";
 import { seedNotes } from "./seed";
 
-const KEY = "notedude:notes:v1";
+/** The sample store: sample notes and anything made while signed out (spec §5.1). */
+export const SAMPLE_KEY = "notedude:notes:v1";
 
-interface NotesApi {
+export interface NotesApi {
+  /** sample: notes on this phone only; account: a copy of the signed-in account's notes. */
+  readonly space: "sample" | "account";
   readonly notes: readonly Note[];
   readonly loaded: boolean;
+  /** Changes not yet sent to the account (always 0 for sample notes). */
+  readonly pending: number;
+  /** The account signed in isn't the one the phone's copy came from: nothing is sent. */
+  readonly accountMismatch: boolean;
+  /** Notes in the account can't be deleted from the phone (archive instead). */
+  canDelete(id: string): boolean;
+  /** Read the account's notes again (nothing to do for sample notes). */
+  refresh(): Promise<void>;
   getNote(id: string): Note | undefined;
   createNote(content: string, recording?: Recording): string;
   updateNote(id: string, content: string): void;
@@ -23,9 +34,9 @@ interface NotesApi {
   deleteNote(id: string, options?: { fileGraceMs?: number }): void;
 }
 
-const NotesContext = createContext<NotesApi | null>(null);
+export const NotesContext = createContext<NotesApi | null>(null);
 
-function deleteRecordingFile(note: Note | undefined): void {
+export function deleteRecordingFile(note: Note | undefined): void {
   const uri = note?.recording?.uri;
   if (!uri || uri.startsWith("asset:")) return;
   try {
@@ -36,6 +47,7 @@ function deleteRecordingFile(note: Note | undefined): void {
   }
 }
 
+/** Sample notes: on this phone only, seeded on first launch (spec §5.1). */
 export function NotesProvider({ children, initial }: { children: ReactNode; initial?: Note[] }) {
   const [notes, setNotes] = useState<Note[]>(initial ?? []);
   const [loaded, setLoaded] = useState(initial !== undefined);
@@ -48,7 +60,7 @@ export function NotesProvider({ children, initial }: { children: ReactNode; init
   useEffect(() => {
     if (initial !== undefined) return;
     let alive = true;
-    AsyncStorage.getItem(KEY)
+    AsyncStorage.getItem(SAMPLE_KEY)
       .then((raw) => (raw === null ? seedNotes() : (JSON.parse(raw) as Note[])))
       .catch(() => seedNotes())
       .then((list) => {
@@ -63,7 +75,7 @@ export function NotesProvider({ children, initial }: { children: ReactNode; init
 
   useEffect(() => {
     if (!loaded || initial !== undefined) return;
-    AsyncStorage.setItem(KEY, JSON.stringify(notes)).catch(() => {
+    AsyncStorage.setItem(SAMPLE_KEY, JSON.stringify(notes)).catch(() => {
       // Storage full or unavailable: the notes stay in memory for this session.
     });
   }, [notes, loaded, initial]);
@@ -104,8 +116,21 @@ export function NotesProvider({ children, initial }: { children: ReactNode; init
     setNotes((list) => list.filter((n) => n.id !== id));
   }, []);
 
-  const api = useMemo(
-    () => ({ notes, loaded, getNote, createNote, updateNote, restoreNote, deleteNote }),
+  const api = useMemo<NotesApi>(
+    () => ({
+      space: "sample",
+      notes,
+      loaded,
+      pending: 0,
+      accountMismatch: false,
+      canDelete: () => true,
+      refresh: async () => {},
+      getNote,
+      createNote,
+      updateNote,
+      restoreNote,
+      deleteNote,
+    }),
     [notes, loaded, getNote, createNote, updateNote, restoreNote, deleteNote],
   );
   return <NotesContext.Provider value={api}>{children}</NotesContext.Provider>;

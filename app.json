@@ -32,7 +32,9 @@
           "microphonePermission": "notedude records your voice notes. The recording stays with the note."
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-web-browser",
+      "expo-secure-store"
     ],
     "scheme": "notedude",
     "experiments": {

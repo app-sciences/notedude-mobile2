@@ -20,6 +20,10 @@ export interface Note {
   readonly updatedAt: number;
   readonly pinned: boolean;
   readonly recording?: Recording;
+  /** Signed in: the note's id in the account, once it has reached it. */
+  readonly remoteId?: string;
+  /** Signed in: the account's update time of the version this phone last had (for conflict checks). */
+  readonly remoteUpdatedAt?: number;
 }
 
 /** The list filter: picked tag chips plus typed words. */
