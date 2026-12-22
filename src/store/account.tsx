@@ -121,7 +121,9 @@ export function AccountProvider({ children, deps }: { children: ReactNode; deps:
 
   const signOut = useCallback(async () => {
     const d = deps;
-    if (session) await endSession(session, { fetchFn: d.fetchFn, store: d.store });
+    // Renewals save new tokens in the secret store; end the newest sign-in, not the one we started with.
+    const latest = (await loadSession(d.store)) ?? session;
+    if (latest) await endSession(latest, { fetchFn: d.fetchFn, store: d.store });
     else await d.store.remove(SESSION_KEY);
     await clearAccountCopy();
     d.deleteAccountFiles();
