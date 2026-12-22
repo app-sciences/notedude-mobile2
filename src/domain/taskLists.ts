@@ -11,7 +11,11 @@ export const TASK_LISTS: readonly TaskList[] = [
   {
     name: "backlog",
     tag: "#task",
-    aliases: ["#task-backlog", "#tasks-backlog", "#tasks-inbox", "#tasks-nearterm", "#tasks-shortterm", "#tasks-longterm"],
+    aliases: [
+      "#task-backlog", "#tasks-backlog", "#tasks-inbox",
+      "#tasks-nearterm", "#tasks-shortterm", "#tasks-longterm",
+      "#tasks-near-term", "#tasks-short-term", "#tasks-long-term",
+    ],
   },
   { name: "todo", tag: "#task-todo", aliases: ["#tasks-todo"] },
   { name: "today", tag: "#task-today", aliases: ["#tasks-today"] },
