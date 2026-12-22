@@ -57,3 +57,11 @@ export function phoneCopy(content: string): string {
   const rest = newline === -1 ? "" : content.slice(newline);
   return first.trim() === "" ? `(phone copy)${rest}` : `${first} (phone copy)${rest}`;
 }
+
+/**
+ * Whether a new note is ready to go to the account: it has words besides tags. A voice note starts
+ * with only the search's tags (and its recording stays on the phone), so it waits until it has text.
+ */
+export function readyToCreate(content: string): boolean {
+  return content.replace(/#[\w-]+/g, " ").trim() !== "";
+}

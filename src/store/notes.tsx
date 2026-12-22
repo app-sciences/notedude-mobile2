@@ -8,10 +8,13 @@ import { seedNotes } from "./seed";
 
 /** The sample store: sample notes and anything made while signed out (spec §5.1). */
 export const SAMPLE_KEY = "notedude:notes:v1";
+const SAMPLE_RECORDINGS: readonly string[] = ["recordings"];
 
 export interface NotesApi {
   /** sample: notes on this phone only; account: a copy of the signed-in account's notes. */
   readonly space: "sample" | "account";
+  /** Where new recordings go, under Documents (spec §5.1). */
+  readonly recordingsFolder: readonly string[];
   readonly notes: readonly Note[];
   readonly loaded: boolean;
   /** Changes not yet sent to the account (always 0 for sample notes). */
@@ -119,6 +122,7 @@ export function NotesProvider({ children, initial }: { children: ReactNode; init
   const api = useMemo<NotesApi>(
     () => ({
       space: "sample",
+      recordingsFolder: SAMPLE_RECORDINGS,
       notes,
       loaded,
       pending: 0,

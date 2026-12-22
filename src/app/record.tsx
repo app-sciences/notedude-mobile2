@@ -29,14 +29,14 @@ function level(db: number | undefined): number {
 }
 
 /**
- * Move a finished recording out of the cache into Documents/recordings, where the system won't
- * clear it. If the move fails, keep the cache file rather than lose the recording. The web build
+ * Move a finished recording out of the cache into Documents (`recordings/` for sample notes,
+ * `account/recordings/` while signed in, spec §5.1), where the system won't clear it. If the move fails, keep the cache file rather than lose the recording. The web build
  * (only used for previews) has no file system, so its blob URL is kept as it is.
  */
-async function keep(uri: string): Promise<string> {
+async function keep(uri: string, folder: readonly string[]): Promise<string> {
   if (Platform.OS === "web") return uri;
   try {
-    const dir = new Directory(Paths.document, "recordings");
+    const dir = new Directory(Paths.document, ...folder);
     dir.create({ idempotent: true, intermediates: true });
     const file = new File(uri);
     await file.move(new File(dir, `${newId()}.m4a`));
@@ -50,7 +50,7 @@ export default function RecordScreen() {
   useKeepAwake();
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const { createNote } = useNotes();
+  const { createNote, recordingsFolder } = useNotes();
   const { filter } = useFilter();
   const recorder = useAudioRecorder(OPTIONS);
   const [phase, setPhase] = useState<Phase>("starting");
@@ -110,7 +110,7 @@ export default function RecordScreen() {
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       const uri = recorder.uri;
       if (!uri) throw new Error("no recording file");
-      const id = createNote(inheritedContent(filter.tags), { uri: await keep(uri), durationMs: finalMs });
+      const id = createNote(inheritedContent(filter.tags), { uri: await keep(uri, recordingsFolder), durationMs: finalMs });
       router.replace({ pathname: "/note/[id]", params: { id } });
     } catch {
       finished.current = false;

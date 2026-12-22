@@ -11,6 +11,8 @@ export interface Endpoints {
   readonly authorization: string;
   readonly token: string;
   readonly registration: string;
+  /** RFC 7009 revocation, used on sign-out when the server offers it. */
+  readonly revocation?: string;
 }
 
 export interface Tokens {
@@ -22,9 +24,12 @@ export interface Tokens {
 
 /** A sign-in that didn't finish, with a message for the person. */
 export class SignInError extends Error {
-  constructor(message: string) {
+  /** The HTTP status of a refused request; absent when the problem was on the phone. */
+  readonly status: number | undefined;
+  constructor(message: string, status?: number) {
     super(message);
     this.name = "SignInError";
+    this.status = status;
   }
 }
 
@@ -37,7 +42,7 @@ async function readJson(response: Response): Promise<Record<string, unknown>> {
   }
   if (!response.ok) {
     const why = typeof body.error_description === "string" ? body.error_description : `The server said ${response.status}.`;
-    throw new SignInError(why);
+    throw new SignInError(why, response.status);
   }
   return body;
 }
@@ -49,11 +54,14 @@ const text = (value: unknown, name: string): string => {
 
 export async function discover(server: string, fetchFn: FetchFn): Promise<Endpoints> {
   const body = await readJson(await fetchFn(`${server}/.well-known/oauth-authorization-server`));
-  return {
+  const endpoints: Endpoints = {
     authorization: text(body.authorization_endpoint, "sign-in address"),
     token: text(body.token_endpoint, "token address"),
     registration: text(body.registration_endpoint, "registration address"),
   };
+  return typeof body.revocation_endpoint === "string" && body.revocation_endpoint !== ""
+    ? { ...endpoints, revocation: body.revocation_endpoint }
+    : endpoints;
 }
 
 /** Registers the app as a public client for `redirectUri` and returns its client id. */
@@ -166,4 +174,17 @@ export function base64url(bytes: Uint8Array): string {
     if (i + 2 < bytes.length) out += B64[n & 63]!;
   }
   return out;
+}
+
+/** Asks the server to end the sign-in (RFC 7009). Best effort: sign-out goes on whatever it answers. */
+export async function revokeToken(endpoint: string, input: { clientId: string; token: string }, fetchFn: FetchFn): Promise<void> {
+  try {
+    await fetchFn(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token: input.token, client_id: input.clientId }).toString(),
+    });
+  } catch {
+    // Offline: the phone forgets the sign-in anyway; the token runs out on its own.
+  }
 }

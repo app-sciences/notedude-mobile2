@@ -5,7 +5,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ConflictError, NotFoundError, SignedOutError } from "@/account/mcpClient";
-import { afterSend, forget, markCreated, markEdited, mergeServerNotes, phoneCopy, type Op } from "@/account/sync";
+import { afterSend, forget, markCreated, markEdited, mergeServerNotes, phoneCopy, readyToCreate, type Op } from "@/account/sync";
 import { newId } from "@/domain/notes";
 import type { Note, Recording } from "@/domain/types";
 import { useStatus } from "@/store/status";
@@ -24,6 +24,8 @@ export interface NotesBackend {
 }
 
 const RETRY_MS = [5_000, 15_000, 60_000];
+/** Recordings made while signed in, under Documents (spec §5.1); sign-out deletes the folder. */
+export const ACCOUNT_RECORDINGS: readonly string[] = ["account", "recordings"];
 
 /** Whether the account's notes are the ones the phone's copy came from. */
 export function sameAccount(copy: readonly Note[], server: readonly Note[]): boolean {
@@ -142,13 +144,14 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
           continue;
         }
         const content = note.content;
-        // The account refuses an empty note; it waits until it has text.
-        if (content.trim() === "") continue;
+        const creating = op.kind === "create" || !note.remoteId;
+        // A new note waits for words; an account note is never emptied (the server refuses blank text).
+        if (creating ? !readyToCreate(content) : content.trim() === "") continue;
         try {
           const saved =
-            op.kind === "create" || !note.remoteId
+            creating
               ? await backend.createNote(content)
-              : await backend.updateNote(note.remoteId, content, note.remoteUpdatedAt ?? note.updatedAt);
+              : await backend.updateNote(note.remoteId!, content, note.remoteUpdatedAt ?? note.updatedAt);
           patch(op.id, (n) => ({ ...n, remoteId: saved.remoteId, remoteUpdatedAt: saved.remoteUpdatedAt }));
           const changed = notesRef.current.find((n) => n.id === op.id)?.content !== content;
           opsRef.current = afterSend(opsRef.current, op.id, changed);
@@ -212,17 +215,35 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
   }, []);
 
   const restoreNote = useCallback((note: Note) => {
+    const pending = pendingFiles.current.get(note.id);
+    if (pending) {
+      clearTimeout(pending);
+      pendingFiles.current.delete(note.id);
+    }
     setNotes((list) => (list.some((n) => n.id === note.id) ? list.map((n) => (n.id === note.id ? note : n)) : [note, ...list]));
     setOps((o) => (note.remoteId ? markEdited(o, note.id) : markCreated(o, note.id)));
   }, []);
 
   const canDelete = useCallback((id: string) => !notesRef.current.find((n) => n.id === id)?.remoteId, []);
 
-  const deleteNote = useCallback((id: string) => {
+  const pendingFiles = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  const deleteNote = useCallback((id: string, options?: { fileGraceMs?: number }) => {
     const note = notesRef.current.find((n) => n.id === id);
     // A note in the account stays (archive it instead); only a note that never left the phone goes.
     if (!note || note.remoteId) return;
-    deleteRecordingFile(note);
+    const grace = options?.fileGraceMs ?? 0;
+    if (grace > 0 && note.recording) {
+      pendingFiles.current.set(
+        id,
+        setTimeout(() => {
+          pendingFiles.current.delete(id);
+          deleteRecordingFile(note);
+        }, grace),
+      );
+    } else {
+      deleteRecordingFile(note);
+    }
     notesRef.current = notesRef.current.filter((n) => n.id !== id);
     setNotes(notesRef.current);
     setOps((o) => forget(o, id));
@@ -231,6 +252,7 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
   const api = useMemo<NotesApi>(
     () => ({
       space: "account",
+      recordingsFolder: ACCOUNT_RECORDINGS,
       notes,
       loaded,
       pending: ops.length,
