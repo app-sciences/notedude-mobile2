@@ -94,6 +94,26 @@ voice note (a computer voice, with known word timings) is there to try the liste
 Removed 12-22 (issue #7): the tall sheet was hard to filter and covered the search field. The `#` button
 and the filtering chip row (§4.3) replace it.
 
+### 3.5 Account (sign in and out)
+
+Asked for 12-22: "I don't see a logout button ... it just puts me into demo mode. I'd like to log in to
+access my notes."
+
+- Signed out, the app shows **sample notes** that live only on this phone. The header says so: a
+  "sample notes" label next to the wordmark and a **Sign in** button on the right. The mode line reads
+  "sample notes on this phone · 12 notes".
+- **Sign in** opens the notedude sign-in page (Google) in the system's sign-in sheet and comes back to
+  the app. Then the list shows **your notes** from your notedude account, the same notes as
+  app.notedude.app, and the header shows your initial in a round button.
+- The round button opens the **Account** sheet: the email you're signed in with, where the notes come
+  from ("notedude · app.notedude.app"), and **Sign out**.
+- **Sign out** forgets the sign-in and the phone's copy of your account's notes, and goes back to the
+  sample notes as you left them. If changes haven't reached your account yet, it asks first:
+  "2 changes haven't reached your account yet. Sign out anyway?" Otherwise it signs out at once.
+- How the sign-in works depends on the route chosen 12-22: Expo Go can't run Google's own sign-in
+  (Expo's docs: "can't be used in Expo Go because they require custom native code"), so either the
+  notedude server's sign-in page (works in Expo Go) or a development build (§6).
+
 ## 4. Tags without typing
 
 Tags are words in the note text (`#task-today`), exactly as in the web app. A note can have many.
@@ -209,6 +229,25 @@ interface Recording {
   and a git dependency needs a build step that npm 12 blocks. Once core is published, the app depends
   on it and deletes the copies. The tests in `__tests__/domain/` pin the same behaviour.
 
+### 5.1 Sample notes and your account never mix
+
+Your account holds real notes, so nothing made for trying the app, and no test data, may reach it.
+
+- The phone keeps two separate stores: **sample** (the sample notes and anything made while signed
+  out, AsyncStorage key `notedude:notes:v1`, as in phase 0) and **account** (a copy of your account's
+  notes and an outbox of changes not yet sent, keyed by your account id). Recordings follow the same
+  split: `Documents/recordings/` for sample notes, `Documents/account/<id>/recordings/` for yours.
+- There is **no way to move or copy** notes from the sample store into the account: no import, no
+  "keep these notes" prompt, no merge on sign-in. A note made while signed out stays a sample note.
+- Sample notes are created only in the sample store, only on its first launch. The account store never
+  seeds anything.
+- Only an action you take while signed in (write, edit, record, archive, pin) sends anything to your
+  account, and only for that note.
+- Tests never talk to the production server: unit and component tests use a fake server, and any
+  end-to-end check runs against the test server (DEV) with a test account. No test, script or seed file
+  holds a production address.
+- Signing out deletes the account store and the saved sign-in; the sample store is untouched.
+
 **Sync (phase 2)** maps the same note to the web app's Firestore note. The recording becomes an
 attachment at `users/{uid}/attachments/{id}` and a `[Recording.m4a](attach:<id>)` line in the content,
 as the MCP server writes it (notedude_mcp #68). The app hides that line in the editor and shows the
@@ -220,7 +259,7 @@ player instead.
 |---|---|---|
 | 0 (this) | Expo Go | Home with search, the `#` button, a filtering chip row and the Tasks button; note editor with tag bar; record and keep audio; player; listen view for notes that have word timings; data on the phone. |
 | 1 | Development build | On-device transcription with word timings (`expo-speech-recognition`, which records and transcribes in one go), recording with the screen locked, the home screen widget, Control Center / Action Button / Lock Screen start, Live Activity, share sheet. |
-| 2 | Development build | Sign in (Google), sync with the web app's Firestore, recordings to Storage, offline outbox. |
+| 2 | Development build | Sign in (Google), sync with the web app's Firestore, recordings to Storage, offline outbox. Sign in and out (§3.5, §5.1) is brought forward 12-22; how depends on the route chosen. |
 | 3 | | Task triage, Topics (read-only), iPad two panes, settings ("start talking when the app opens"), hardware keyboard keys. |
 
 What phase 0 can't do, so testers know: there's no transcription (the note keeps the recording and you
@@ -232,6 +271,8 @@ can type), recording stops if you leave the app, and notes don't sync.
 - The microphone is used only on the Record screen, which always shows that it's listening.
 - Recordings stay on the phone in phase 0. In phase 2 they go to the user's own storage, readable only
   by them.
+- The saved sign-in lives in the phone's secure storage (Keychain on iPhone), never in AsyncStorage.
+  Signing out deletes it.
 
 ## 8. Testing
 
