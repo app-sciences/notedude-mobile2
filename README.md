@@ -37,10 +37,12 @@ EAS project lives on your own Expo account:
    Expo account that is signed in to Expo Go.
 2. Add it to this repository as the Actions secret `EXPO_TOKEN`
    (Settings → Secrets and variables → Actions → **New repository secret**).
-3. The next run creates the project `notedude-mobile2` on that account, publishes to the channel
-   `preview`, and prints the Expo Go link in its summary:
-   `exp://u.expo.dev/<project id>?runtime-version=exposdk%3A58.0.0&channel-name=preview`.
-   Open it on the iPhone (paste it into Safari), or tap the project in Expo Go.
+3. Each run publishes to the channel `preview` and prints the Expo Go link in its summary.
+
+The project is [@app_sciences/notedude-mobile2](https://expo.dev/accounts/app_sciences/projects/notedude-mobile2)
+(app.json `owner` and `extra.eas.projectId`). In Expo Go signed in as app_sciences, tap it under
+Projects, or paste this link into Safari:
+`exp://u.expo.dev/3682e3bd-f042-4a33-8041-fc4a9bd3be99?runtime-version=exposdk%3A58.0.0&channel-name=preview`.
 
 Sign-in from the published app works on iPhone (it uses a fixed return address, spec §3.5).
 

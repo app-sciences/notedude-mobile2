@@ -2,9 +2,13 @@
   "expo": {
     "name": "notedude",
     "slug": "notedude-mobile2",
+    "owner": "app_sciences",
     "version": "1.0.0",
     "runtimeVersion": {
       "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/3682e3bd-f042-4a33-8041-fc4a9bd3be99"
     },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -41,7 +45,10 @@
     ],
     "scheme": ["notedude", "app.notedude.mobile"],
     "extra": {
-      "notedudeServer": "https://mcp.notedude.app"
+      "notedudeServer": "https://mcp.notedude.app",
+      "eas": {
+        "projectId": "3682e3bd-f042-4a33-8041-fc4a9bd3be99"
+      }
     },
     "experiments": {
       "typedRoutes": true
