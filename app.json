@@ -45,7 +45,13 @@
       "expo-secure-store",
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      [
+        "expo-build-properties",
+        {
+          "android": { "kotlinVersion": "2.3.21" }
+        }
+      ]
     ],
     "scheme": ["notedude", "app.notedude.mobile"],
     "extra": {

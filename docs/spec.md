@@ -349,6 +349,8 @@ development server running. What Expo requires, checked 12-27:
   signing key's SHA-1 fingerprint, which the workflow prints. `google-services.json`, from the Firebase
   console, is in the repository: it holds public identifiers, not secrets. Without it the workflow
   builds with a stand-in, and that build can't sign in.
+- `app.json` sets Kotlin 2.3.21: Firebase's Android libraries are built with Kotlin 2.4, which SDK 58's own 2.2
+  can't read. Drop the setting once Expo's default is 2.3 or newer.
 - iPhone: installing a build needs a paid Apple Developer account, so the iPhone stays on Expo Go for
   now. The Firebase code is the same, but the iOS setup (`GoogleService-Info.plist`, dynamic frameworks)
   isn't done.
