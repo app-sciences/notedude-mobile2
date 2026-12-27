@@ -1,13 +1,28 @@
 import { FiraCode_400Regular, FiraCode_500Medium, useFonts } from "@expo-google-fonts/fira-code";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import type { ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { platformDeps } from "@/account/platform";
+import { deleteAccountFiles, platformDeps } from "@/account/platform";
+import { loadFirebase } from "@/firebase/available";
 import { AccountProvider } from "@/store/account";
+import { FirebaseAccountProvider } from "@/store/firebaseAccount";
 import { NotesSpace } from "@/store/space";
 import { StatusProvider } from "@/store/status";
 import { useTheme } from "@/ui/theme";
+
+/** Null in Expo Go, which signs in through the notedude server instead (spec §3.5). */
+const firebase = loadFirebase();
+
+function Account({ children }: { children: ReactNode }) {
+  if (!firebase) return <AccountProvider deps={platformDeps}>{children}</AccountProvider>;
+  return (
+    <FirebaseAccountProvider firebase={firebase} deleteAccountFiles={deleteAccountFiles}>
+      {children}
+    </FirebaseAccountProvider>
+  );
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ FiraCode_400Regular, FiraCode_500Medium });
@@ -16,7 +31,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusProvider>
-        <AccountProvider deps={platformDeps}>
+        <Account>
           <NotesSpace>
             <StatusBar style="auto" />
             <Stack
@@ -35,7 +50,7 @@ export default function RootLayout() {
               <Stack.Screen name="oauth" options={{ headerShown: false }} />
             </Stack>
           </NotesSpace>
-        </AccountProvider>
+        </Account>
       </StatusProvider>
     </SafeAreaProvider>
   );

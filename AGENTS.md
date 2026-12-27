@@ -46,7 +46,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - Tests: `npm test` (Jest + React Native Testing Library 14, whose `render` and `fireEvent` are async:
   always `await` them). Domain tests live in `__tests__/domain/`, component tests in `__tests__/components/`.
 - Before calling work done: `npm run typecheck`, `npx eslint .`, `npm test`.
-- Phase 0 must keep running in Expo Go (store version, SDK 58): add no library with native code that
-  Expo Go doesn't bundle without moving the feature to phase 1 in the spec.
+- The app must keep running in Expo Go (store version, SDK 58) as well as in a build. Load a library
+  whose native code Expo Go doesn't bundle only in a build, as `src/firebase/available.ts` does.
 - `src/domain/tags.ts` and `src/domain/query.ts` mirror `@notedude/core`. Keep the behaviour identical.
 - In sandboxes where api.expo.dev is blocked, run `EXPO_OFFLINE=1 npx expo install …`.

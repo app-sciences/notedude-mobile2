@@ -13,6 +13,8 @@ const SAMPLE_RECORDINGS: readonly string[] = ["recordings"];
 export interface NotesApi {
   /** sample: notes on this phone only; account: a copy of the signed-in account's notes. */
   readonly space: "sample" | "account";
+  /** The notes stay current by themselves, so there is nothing to pull down for. */
+  readonly live: boolean;
   /** Where new recordings go, under Documents (spec §5.1). */
   readonly recordingsFolder: readonly string[];
   readonly notes: readonly Note[];
@@ -122,6 +124,7 @@ export function NotesProvider({ children, initial }: { children: ReactNode; init
   const api = useMemo<NotesApi>(
     () => ({
       space: "sample",
+      live: true,
       recordingsFolder: SAMPLE_RECORDINGS,
       notes,
       loaded,

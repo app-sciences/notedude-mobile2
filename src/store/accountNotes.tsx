@@ -289,6 +289,7 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
   const api = useMemo<NotesApi>(
     () => ({
       space: "account",
+      live: false,
       recordingsFolder: ACCOUNT_RECORDINGS,
       notes,
       loaded: shown,

@@ -3,8 +3,28 @@
 The notedude phone app: talk and never lose a word, then find, read and tag your notes.
 React Native with Expo (SDK 58). Spec: [docs/spec.md](docs/spec.md).
 
-This is **phase 0**, a prototype that runs in Expo Go. Notes stay on the phone, recordings are kept
-and play back, but nothing is transcribed or synced yet (see the spec's phases).
+It runs two ways:
+
+- **As its own app** on Android: signs in with Google straight to Firebase, works offline, needs no
+  computer. See [Install it on an Android phone](#install-it-on-an-android-phone).
+- **In Expo Go**, for trying it on an iPhone: signs in through the notedude server.
+
+Recordings are kept on the phone and play back, but aren't transcribed yet (see the spec's phases).
+
+## Install it on an Android phone
+
+No Google Play account, cable or Android Studio. Once, to let the app sign in:
+
+1. Run the workflow [Android build](../../actions/workflows/android-build.yml). Its summary shows the
+   signing key's **SHA-1**.
+2. In the [Firebase console](https://console.firebase.google.com/project/notedude-mcp/settings/general),
+   **Add app → Android**: package `app.notedude.mobile`, and that SHA-1.
+3. Download `google-services.json` and commit it at the top of this repository.
+
+Then, for each new version: run the workflow, open the link from its summary on the phone, tap
+**Install**, and allow installs from the browser when Android asks. A newer build installs over the old one.
+
+To debug, run the workflow with the profile `development`, install that, and run `npx expo start`.
 
 ## Try it on your iPhone
 
@@ -19,11 +39,11 @@ You need a Mac (or any computer) with Node 22.13 or newer, and the free Expo Go 
    cd notedude-mobile2
    npm install
    npx expo login      # the same Expo account as in Expo Go
-   npx expo start
+   npx expo start --go
    ```
 
 3. Scan the QR code with the iPhone camera and open it in Expo Go. The phone and the computer must
-   be on the same Wi-Fi. If they can't be, use `npx expo start --tunnel` instead.
+   be on the same Wi-Fi. If they can't be, use `npx expo start --go --tunnel` instead.
 
 Android works the same way with Expo Go from Google Play.
 
@@ -73,8 +93,9 @@ npx eslint .        # Expo's lint rules
 ```
 
 Code map: `src/app/` screens (Expo Router), `src/components/` UI pieces, `src/domain/` pure rules
-(tags, search, suggestions, editing), `src/account/` sign-in and the server client, `src/store/` state
-and storage, `__tests__/` tests, `jest/` test helpers (a fake notedude server).
+(tags, search, suggestions, editing), `src/firebase/` Firebase (builds),
+`src/account/` sign-in and the server client (Expo Go), `src/store/` state
+and storage, `__tests__/` tests, `jest/` test helpers (a fake notedude server and a fake Firebase).
 
 The app talks to `https://mcp.notedude.app` (app.json `extra.notedudeServer`). To use the test server
 instead, start Expo with `EXPO_PUBLIC_NOTEDUDE_SERVER=<test server address>`. Tests never reach a real
