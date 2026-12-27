@@ -3,6 +3,9 @@
     "name": "notedude",
     "slug": "notedude-mobile2",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",

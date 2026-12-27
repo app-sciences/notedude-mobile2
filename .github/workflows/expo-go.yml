@@ -1,0 +1,92 @@
+name: Publish for Expo Go
+
+# Publishes the app as an EAS Update that Expo Go on the phone opens with no computer running
+# (docs/spec.md §6.1). It needs the repository secret EXPO_TOKEN: an access token
+# (https://expo.dev/settings/access-tokens) of the Expo account that is signed in to Expo Go,
+# because Expo Go opens only projects that account owns. Without the secret, nothing is published.
+# Push events only: pull requests from forks never see the secret.
+
+on:
+  push:
+    branches: [main, claude/project-thread-x2de0b]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: expo-go-publish
+  cancel-in-progress: false
+
+jobs:
+  token:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - id: check
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -n "$EXPO_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Nothing published::Add the repository secret EXPO_TOKEN (an access token from https://expo.dev/settings/access-tokens) to publish for Expo Go."
+          fi
+
+  publish:
+    needs: token
+    if: needs.token.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_CLI: eas-cli@28.5.0
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test -- --ci
+
+      - name: Note the update message
+        run: echo "UPDATE_MESSAGE=$(git log -1 --pretty=%s | cut -c1-200)" >> "$GITHUB_ENV"
+
+      - name: Link the EAS project on the token's Expo account
+        run: |
+          npx --yes "$EAS_CLI" init --non-interactive --force --json > "$RUNNER_TEMP/init.json"
+          # eas update needs a clean working tree: keep init's app.json change in a local commit
+          # that is never pushed.
+          if ! git diff --quiet; then
+            git -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit -q -am "Link the EAS project (CI only, not pushed)"
+          fi
+
+      - name: Publish to the preview channel
+        run: |
+          npx --yes "$EAS_CLI" update --channel preview --environment preview \
+            --message "$UPDATE_MESSAGE" --non-interactive --json > "$RUNNER_TEMP/update.json"
+
+      - name: Print the Expo Go link
+        run: |
+          node - "$RUNNER_TEMP/init.json" "$RUNNER_TEMP/update.json" <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
+          const fs = require("fs");
+          const [initPath, updatePath] = process.argv.slice(2);
+          const project = JSON.parse(fs.readFileSync(initPath, "utf8"));
+          const updates = JSON.parse(fs.readFileSync(updatePath, "utf8"));
+          const ios = updates.find((u) => u.platform === "ios") ?? updates[0];
+          if (!project.projectId || !ios) throw new Error("No project id or update to link to");
+          const runtime = encodeURIComponent(ios.runtimeVersion);
+          const link = `exp://u.expo.dev/${project.projectId}?runtime-version=${runtime}&channel-name=preview`;
+          console.log("### Open in Expo Go\n");
+          console.log(`- Expo Go link: \`${link}\``);
+          console.log(`- Project: ${project.dashboardUrl} (id ${project.projectId}, owner ${project.owner})`);
+          console.log(`- Update group: ${ios.group}, runtime ${ios.runtimeVersion}, branch ${ios.branch}`);
+          console.log(`- Message: ${ios.message}`);
+          EOF
