@@ -111,6 +111,13 @@ access my notes."
   (OAuth 2.1 with PKCE, the same page Claude uses to connect). The page sends the person back to
   Expo Go's link (`exp://<host>/--/oauth`) while testing, or to `app.notedude.mobile:/oauth` in a
   build. If the sheet doesn't close by itself, the page shows a **Return to the app** link.
+  - Run from a computer (`npx expo start`), the return address is the development server's own link,
+    such as `exp://192.168.1.20:8081/--/oauth`.
+  - Opened as a published update in Expo Go (§6.1), Expo's own link for the app changes with every
+    update and has a form the server refuses (Expo's docs: "neither stable nor predictable"). The app
+    then uses the fixed address `exp://u.expo.dev/--/oauth`. The iPhone sign-in sheet hands any
+    `exp:` address straight back to the app that opened it, so this address never has to open anything.
+    Android's sheet works differently, so sign-in from a published update is for iPhone only.
 - The round button opens the **Account** sheet: "Signed in to notedude", where the notes come from
   (the server's host, "the same notes as app.notedude.app"), whether changes are waiting, and
   **Sign out**. The server doesn't tell the app your email yet, so the sheet doesn't show it.
@@ -282,6 +289,27 @@ player instead.
 
 What phase 0 can't do, so testers know: there's no transcription (the note keeps the recording and you
 can type), recording stops if you leave the app, and notes don't sync.
+
+### 6.1 Published for Expo Go (no computer needed)
+
+Phase 0 can also be published to Expo (EAS Update) and opened in Expo Go on the phone, with no
+development server running. What Expo requires, checked 12-27:
+
+- The update's runtime version is the SDK's, `exposdk:58.0.0` (app.json `runtimeVersion` policy
+  `sdkVersion`), so the App Store's Expo Go (SDK 58) can load it.
+- Since May 12, 2026, Expo Go loads only EAS projects owned by the account signed in to Expo Go (or
+  its organization). So the EAS project is created under the tester's own Expo account, and Expo Go
+  must be signed in to that account.
+- Publishing needs that account's access token, kept as the GitHub secret `EXPO_TOKEN`. The workflow
+  "Publish for Expo Go" runs on every push to `main` and to the prototype branch, runs the type check
+  and tests, links the EAS project (`eas init`), publishes to the channel `preview`, and prints the
+  Expo Go link `exp://u.expo.dev/<project id>?runtime-version=exposdk%3A58.0.0&channel-name=preview`.
+  Without the secret it publishes nothing and says why. It never runs for pull requests from forks.
+- The published app talks to the same server as a local run: `https://mcp.notedude.app`. The bundle
+  holds no secret (the repository is public).
+- Sign-in from a published update uses the fixed return address in §3.5 and works on iPhone only.
+- Moving to a development build (phase 1) changes the runtime version policy (fingerprint), because
+  `sdkVersion` only fits Expo Go.
 
 ## 7. Privacy
 

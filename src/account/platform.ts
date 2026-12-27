@@ -11,10 +11,8 @@ import { Platform } from "react-native";
 import type { AccountDeps } from "@/store/account";
 
 import type { FetchFn } from "./oauth";
+import { returnAddress } from "./returnAddress";
 import type { OpenSheet, SecretStore } from "./session";
-
-/** The phone app's own return address (RFC 8252 private-use scheme, one slash: the server requires it). */
-export const APP_REDIRECT = "app.notedude.mobile:/oauth";
 
 /** The notedude server: EXPO_PUBLIC_NOTEDUDE_SERVER (for the test server), else app.json's extra. */
 export function serverAddress(): string {
@@ -24,11 +22,15 @@ export function serverAddress(): string {
   return (fromEnv || fromConfig).replace(/\/+$/, "");
 }
 
-/** Where the sign-in page sends the person back: Expo Go's own link while testing, else the app's scheme. */
+/** Where the sign-in page sends the person back (spec §3.5): see returnAddress.ts. */
 export function redirectAddress(): string {
-  if (Platform.OS === "web") return `${window.location.origin}/oauth`;
-  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return Linking.createURL("oauth");
-  return APP_REDIRECT;
+  if (Platform.OS === "web") return returnAddress({ kind: "web", origin: window.location.origin });
+  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
+    // Expo Go names the development server only when the app comes from one (as createURL checks).
+    const fromDevServer = Boolean(Constants.expoGoConfig?.developer);
+    return returnAddress({ kind: "expoGo", devServerLink: fromDevServer ? Linking.createURL("oauth") : null });
+  }
+  return returnAddress({ kind: "build" });
 }
 
 /** The Keychain (iPhone) or Keystore (Android). The web preview, used only for screenshots, keeps it in the page. */

@@ -27,6 +27,23 @@ You need a Mac (or any computer) with Node 22.13 or newer, and the free Expo Go 
 
 Android works the same way with Expo Go from Google Play.
 
+### Without a computer: the published app
+
+The workflow **Publish for Expo Go** publishes every push to `main` and to the prototype branch as an
+EAS Update (spec §6.1). Expo Go opens only projects owned by the account it's signed in to, so the
+EAS project lives on your own Expo account:
+
+1. Create an access token at <https://expo.dev/settings/access-tokens> (**Create token**) with the
+   Expo account that is signed in to Expo Go.
+2. Add it to this repository as the Actions secret `EXPO_TOKEN`
+   (Settings → Secrets and variables → Actions → **New repository secret**).
+3. The next run creates the project `notedude-mobile2` on that account, publishes to the channel
+   `preview`, and prints the Expo Go link in its summary:
+   `exp://u.expo.dev/<project id>?runtime-version=exposdk%3A58.0.0&channel-name=preview`.
+   Open it on the iPhone (paste it into Safari), or tap the project in Expo Go.
+
+Sign-in from the published app works on iPhone (it uses a fixed return address, spec §3.5).
+
 ## What to try
 
 - **Tags without typing**: tap tag chips above the search field to stack them (notes with all of
@@ -42,7 +59,8 @@ Android works the same way with Expo Go from Google Play.
 - **Your notes**: **Sign in** (top right) opens the notedude sign-in page and then shows your
   account's notes, the same as app.notedude.app. The round button there opens Account with
   **Sign out**, which goes back to the sample notes. Sample notes never go to your account.
-  This needs the notedude server release that accepts the app's return address (notedude_mcp #83).
+  This needs the notedude server release that accepts the app's return address (notedude_mcp #83,
+  merged as PR #84).
 
 ## Develop
 
