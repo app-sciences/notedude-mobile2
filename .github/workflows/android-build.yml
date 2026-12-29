@@ -15,7 +15,7 @@ on:
         default: preview
   push:
     branches: [main, claude/project-thread-x2de0b, claude/project-thread-j4nfm6]
-    paths: [google-services.json, .github/workflows/android-build.yml]
+    paths: [google-services.json]
 
 permissions:
   contents: read
@@ -78,6 +78,9 @@ jobs:
             } catch {}
             if (build) {
               console.log(`- Build ${build.status}: https://expo.dev/accounts/${app.owner}/projects/${app.slug}/builds/${build.id}`);
+              // The build page shows a phone only a QR code, so link the file itself.
+              const apk = build.artifacts?.applicationArchiveUrl ?? build.artifacts?.buildUrl;
+              if (apk) console.log(`- Install on the phone: ${apk}`);
               if (process.env.FIREBASE_FILE === "stand-in") console.log("- Made with a stand-in Firebase file: it can't sign in.");
             } else {
               console.log("- No build was made. See the step before this one.");

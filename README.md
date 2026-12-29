@@ -21,8 +21,8 @@ No Google Play account, cable or Android Studio. Once, to let the app sign in:
    **Add app → Android**: package `app.notedude.mobile`, and that SHA-1.
 3. Download `google-services.json` and commit it at the top of this repository.
 
-Then, for each new version: run the workflow, open the link from its summary on the phone, tap
-**Install**, and allow installs from the browser when Android asks. A newer build installs over the old one.
+Then, for each new version: run the workflow, open the **Install on the phone** link from its
+summary on the phone, open the downloaded file, and allow installs from the browser when Android asks. A newer build installs over the old one.
 
 To debug, run the workflow with the profile `development`, install that, and run `npx expo start`.
 

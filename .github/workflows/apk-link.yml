@@ -1,0 +1,24 @@
+name: APK link (one-off)
+on:
+  push:
+    branches: [claude/project-thread-j4nfm6]
+    paths: [.github/workflows/apk-link.yml]
+permissions:
+  contents: read
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: |
+          npx --yes eas-cli@28.5.0 build:view 9280da44-87b4-4a5d-b28b-5f86fa898f11 --json > "$RUNNER_TEMP/b.json"
+          node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1]));console.log("APKLINK",b.status,b.artifacts?.applicationArchiveUrl,b.artifacts?.buildUrl,b.expirationDate)' "$RUNNER_TEMP/b.json" | tee /tmp/l
+          U=$(awk '{print $3}' /tmp/l); curl -sIL "$U" | grep -iE "^HTTP|content-type|content-length|content-disposition" | sed 's/^/APKHEAD /'
