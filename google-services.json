@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "282004568508",
+    "project_id": "notedude-mcp",
+    "storage_bucket": "notedude-mcp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:282004568508:android:f73966a00eda6f8f7b13b9",
+        "android_client_info": {
+          "package_name": "app.notedude.mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "282004568508-s760qb2jjs45u5l3l761nmo08j8kiasn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBWalxeZ6YluUL6XcuBFxVXpxXZbvFaWug"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "282004568508-s760qb2jjs45u5l3l761nmo08j8kiasn.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
