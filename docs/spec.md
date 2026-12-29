@@ -56,6 +56,9 @@ Archived notes (content carries `#archived`) are hidden, unless `#archived` is o
 
 - Opens ready to edit: tapping the text puts the cursor there. A new note opens with the keyboard up.
 - Saves on every change (debounced 300 ms) and when leaving the screen. There's no Save button.
+- Saves only what was typed here. An open note that nobody is typing in follows changes made
+  elsewhere (a refresh of your account) and is never written back over them. Text typed here and not
+  yet saved stays on screen and is saved as usual.
 - The title is the first line; there's no separate title field.
 - A **tag bar above the keyboard** (§4.3) while editing.
 - Header: back ("Notes"), and a menu with **Archive** (adds `#archived`; an archived note offers

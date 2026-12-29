@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AudioPlayerCard } from "@/components/AudioPlayerCard";
@@ -77,18 +77,39 @@ function NoteEditor({ note, fresh, allNotes, updateNote, deleteNote, restoreNote
   const words = note.recording?.words;
   const listening = player.playing && !!words?.length;
 
+  // The text the note had when this screen last read or saved it. Only typing makes the two differ, so
+  // a note left alone is never written back over a change made elsewhere meanwhile.
+  const known = useRef(note.content);
+  const save = (next: string) => {
+    if (next === known.current) return;
+    known.current = next;
+    updateNote(note.id, next);
+  };
+  const saveRef = useRef(save);
+  useLayoutEffect(() => {
+    saveRef.current = save;
+  });
+
+  // The note changed elsewhere: show that, unless something typed here is still to be saved.
+  useEffect(() => {
+    if (note.content === known.current) return;
+    const untouched = textRef.current === known.current;
+    known.current = note.content;
+    if (untouched) setText(note.content);
+  }, [note.content]);
+
   // Save shortly after typing stops, and once more when leaving.
   useEffect(() => {
     textRef.current = text;
-    const t = setTimeout(() => updateNote(note.id, text), SAVE_DELAY_MS);
+    const t = setTimeout(() => saveRef.current(text), SAVE_DELAY_MS);
     return () => clearTimeout(t);
-  }, [text, note.id, updateNote]);
+  }, [text]);
 
   useEffect(
     () => () => {
       if (leaving.current !== "stay") return;
       if (fresh && isBlankNote(textRef.current, !!note.recording)) deleteNote(note.id);
-      else updateNote(note.id, textRef.current);
+      else saveRef.current(textRef.current);
     },
     // Runs on leave only; the refs carry the latest text.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -115,7 +136,7 @@ function NoteEditor({ note, fresh, allNotes, updateNote, deleteNote, restoreNote
     const archived = appendTag(textRef.current, ARCHIVED_TAG);
     leaving.current = "archived";
     setText(archived);
-    updateNote(note.id, archived);
+    save(archived);
     show({ message: `archived “${noteTitle(before.content, !!note.recording)}”`, undo: () => restoreNote(before) }, UNDO_MS);
     router.back();
   };
@@ -124,7 +145,7 @@ function NoteEditor({ note, fresh, allNotes, updateNote, deleteNote, restoreNote
     let next = textRef.current;
     while (isArchived({ content: next })) next = stripTag(next, ARCHIVED_TAG);
     setText(next);
-    updateNote(note.id, next);
+    save(next);
   };
 
   const remove = () => {
