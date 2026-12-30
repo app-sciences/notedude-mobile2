@@ -113,6 +113,19 @@ describe("your notes on the phone (spec §3.5, §5.1)", () => {
     await waitFor(() => expect(backend.updateNote).toHaveBeenCalledWith("r1", "New", 5000));
   });
 
+  it("undoes a change that was already sent, without making a phone copy", async () => {
+    const backend = fakeBackend([remote("r1", "Call Sam\n#task", 5000)]);
+    const api = await mount(backend);
+    await waitFor(() => expect(api.current.notes).toHaveLength(1));
+    const before = api.current.getNote("r1")!;
+    await act(async () => api.current.updateNote("r1", "Call Sam\n#task-done"));
+    await waitFor(() => expect(api.current.pending).toBe(0));
+    const sent = api.current.getNote("r1")!.remoteUpdatedAt!;
+    expect(sent).not.toBe(5000);
+    await act(async () => api.current.restoreNote(before));
+    await waitFor(() => expect(backend.updateNote).toHaveBeenLastCalledWith("r1", "Call Sam\n#task", sent));
+  });
+
   it("never empties an account note", async () => {
     const backend = fakeBackend([remote("r1", "Keep me", 5000)]);
     const api = await mount(backend);

@@ -11,9 +11,11 @@ interface Props {
   readonly note: Note;
   readonly now: number;
   readonly onPress: (id: string) => void;
+  /** The swipe actions, for screen readers (spec §4.6). */
+  readonly actions?: readonly { readonly name: string; readonly label: string; readonly run: () => void }[];
 }
 
-export const NoteRow = memo(function NoteRow({ note, now, onPress }: Props) {
+export const NoteRow = memo(function NoteRow({ note, now, onPress, actions = [] }: Props) {
   const c = useTheme();
   const title = noteTitle(note.content, !!note.recording);
   // Leave tag-only lines out of the snippet: the tags have their own place in the meta line.
@@ -24,8 +26,10 @@ export const NoteRow = memo(function NoteRow({ note, now, onPress }: Props) {
       onPress={() => onPress(note.id)}
       accessibilityRole="button"
       accessibilityLabel={title}
+      accessibilityActions={actions.map(({ name, label }) => ({ name, label }))}
+      onAccessibilityAction={(e) => actions.find((a) => a.name === e.nativeEvent.actionName)?.run()}
       testID={`note-${note.id}`}
-      style={({ pressed }) => [styles.row, { borderBottomColor: c.border }, pressed && { backgroundColor: c.surface }]}
+      style={({ pressed }) => [styles.row, { backgroundColor: c.bg, borderBottomColor: c.border }, pressed && { backgroundColor: c.surface }]}
     >
       <View style={styles.titleLine}>
         {note.pinned ? <Ionicons name="pin" size={14} color={c.accentText} style={styles.pin} /> : null}

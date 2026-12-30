@@ -226,6 +226,30 @@ Task tags start with `t` and sit deep in an A-to-Z list, so they get their own b
   chip such as `#task-today` in full beside `#`, Tasks, the pencil and the mic. Below 400 points wide,
   `#` and Tasks draw at 40 points (with a 46-point touch area), the mic at 56, and the gaps shrink.
 
+### 4.6 Swipes on a row
+
+Asked for 12-30: tasks need quicker handling than other notes, without a separate app.
+
+| Swipe | A note | A task (any tag of §4.4, older ones too) |
+|---|---|---|
+| right | **Archive**, on letting go | opens three buttons: **Done**, **Move**, **Archive** |
+| left | **Delete**, on letting go | the same |
+
+- **Room**: a task's three buttons take 228 points, so on a 375-point phone the start of the title still
+  shows. **Move** opens no sheet: the same three places turn into **today, todo, backlog**. The list the
+  task is on is dimmed.
+- Done swaps the task's tag for `#task-done`; Move swaps it for the list's tag. The new tag sits where the
+  old one was, an older spelling is replaced, and a second task tag is removed.
+- A task on done shows only Move and Archive. An archived note's right swipe is **Unarchive**.
+- A one-action swipe has to go 110 points (or be a flick) to count; a shorter one springs back.
+- Every action shows a message with **undo** in the mode line for 6 s, as in §3.2.
+- A note in your account can't be deleted from the phone (§3.5): the left swipe shows a grey "Can't
+  delete", springs back, and the mode line says to archive it.
+- One row is open at a time. Opening another, scrolling, or tapping the row closes it.
+- Screen readers get the same actions in the row's actions menu.
+- Uses `react-native-gesture-handler` and `react-native-reanimated`, which Expo Go includes. They are
+  pinned to the versions of the Expo SDK, because Expo Go can't load others.
+
 ## 5. Data (phase 0: on the phone only)
 
 ```ts

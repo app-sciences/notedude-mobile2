@@ -3,12 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type TextInputInstance,
 } from "react-native";
+import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ModeLine } from "@/components/ModeLine";
-import { NoteRow } from "@/components/NoteRow";
 import { RoundButton } from "@/components/RoundButton";
 import { SearchField } from "@/components/SearchField";
+import { SwipeRow } from "@/components/SwipeRow";
 import { TagChipRow } from "@/components/TagChipRow";
 import { TaskListChips } from "@/components/TaskListChips";
 import {
@@ -21,6 +22,7 @@ import { extractTags, isArchived } from "@/domain/tags";
 import { TASK_CYCLE, activeTaskList, nextTaskList, showTaskList, taskModeText } from "@/domain/taskMode";
 import { useFilter } from "@/store/filter";
 import { useAccount, type AccountState } from "@/store/account";
+import { useNoteActions } from "@/store/noteActions";
 import { useNotes } from "@/store/notes";
 import { fonts, useTheme } from "@/ui/theme";
 
@@ -62,7 +64,7 @@ export function spaceText(
 export default function Home() {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const { notes, loaded, createNote, space, pending, accountMismatch, refresh } = useNotes();
+  const { notes, loaded, createNote, space, pending, accountMismatch, refresh, canDelete } = useNotes();
   const account = useAccount();
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => {
@@ -96,6 +98,17 @@ export default function Home() {
   };
 
   const openNote = useCallback((id: string) => router.push({ pathname: "/note/[id]", params: { id } }), []);
+  const actions = useNoteActions();
+  // One row's buttons at a time: opening another, or scrolling, closes them.
+  const openRow = useRef<SwipeableMethods | null>(null);
+  const closeRow = useCallback(() => {
+    openRow.current?.close();
+    openRow.current = null;
+  }, []);
+  const onRowOpen = useCallback((row: SwipeableMethods) => {
+    if (openRow.current !== row) openRow.current?.close();
+    openRow.current = row;
+  }, []);
   const newNote = () => {
     const id = createNote(inheritedContent(filter.tags));
     router.push({ pathname: "/note/[id]", params: { id, fresh: "1" } });
@@ -143,7 +156,10 @@ export default function Home() {
       <FlatList
         data={visible}
         keyExtractor={(n) => n.id}
-        renderItem={({ item }) => <NoteRow note={item} now={now} onPress={openNote} />}
+        renderItem={({ item }) => (
+          <SwipeRow note={item} now={now} canDelete={canDelete(item.id)} actions={actions} onPress={openNote} onOpen={onRowOpen} />
+        )}
+        onScrollBeginDrag={closeRow}
         {...(space === "account" && account.state === "signedIn" ? { refreshing, onRefresh } : {})}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

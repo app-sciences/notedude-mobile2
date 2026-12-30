@@ -255,7 +255,10 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
       clearTimeout(pending);
       pendingFiles.current.delete(note.id);
     }
-    setNotes((list) => (list.some((n) => n.id === note.id) ? list.map((n) => (n.id === note.id ? note : n)) : [note, ...list]));
+    // The change being undone may have been sent already: keep the version the account has now, or the
+    // undo would look like an edit made elsewhere and end up as a phone copy.
+    const back = (n: Note): Note => ({ ...note, remoteId: n.remoteId, remoteUpdatedAt: n.remoteUpdatedAt });
+    setNotes((list) => (list.some((n) => n.id === note.id) ? list.map((n) => (n.id === note.id ? back(n) : n)) : [note, ...list]));
     setOps((o) => (note.remoteId ? markEdited(o, note.id) : markCreated(o, note.id)));
   }, []);
 
