@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { useAccount } from "@/store/account";
 import { AccountNotesProvider } from "@/store/accountNotes";
+import { CloudNotesProvider } from "@/store/cloudNotes";
 import { FilterProvider } from "@/store/filter";
 import { NotesProvider } from "@/store/notes";
 
@@ -15,6 +16,13 @@ export function NotesSpace({ children, sendDelayMs }: { children: ReactNode; sen
       <NotesProvider key="sample">
         <FilterProvider>{children}</FilterProvider>
       </NotesProvider>
+    );
+  }
+  if (account.cloud) {
+    return (
+      <CloudNotesProvider key={account.cloud.uid} uid={account.cloud.uid} cloud={account.cloud.notes}>
+        <FilterProvider>{children}</FilterProvider>
+      </CloudNotesProvider>
     );
   }
   return (

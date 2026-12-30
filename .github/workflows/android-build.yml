@@ -1,0 +1,103 @@
+name: Android build
+
+# Has Expo's cloud build (EAS) make an Android app that installs from a link, with no computer and no
+# Google Play account (docs/spec.md §6.2). Uses the repository secret EXPO_TOKEN, as "Publish for Expo
+# Go" does. Each run uses one of the Expo free plan's 15 Android builds a month, so it runs by hand,
+# or when the Firebase file changes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: preview runs by itself; development loads its code from a computer
+        type: choice
+        options: [preview, development]
+        default: preview
+  push:
+    branches: [main, claude/project-thread-x2de0b, claude/project-thread-j4nfm6]
+    paths: [google-services.json]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_CLI: eas-cli@28.5.0
+      PROFILE: ${{ inputs.profile || 'preview' }}
+    steps:
+      - name: Check for the Expo token
+        run: test -n "$EXPO_TOKEN" || { echo "::error::Add the repository secret EXPO_TOKEN (README)"; exit 1; }
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test -- --ci
+
+      - name: Use a stand-in if google-services.json is missing
+        id: firebase
+        run: |
+          kind=$(node scripts/placeholder-google-services.mjs)
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          if [ "$kind" = "stand-in" ]; then
+            echo "::warning::google-services.json is missing: this build can't sign in (README)"
+            git add google-services.json
+            git -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit -q -m "Stand-in google-services.json (CI only, not pushed)"
+          fi
+
+      # On the first run this also makes the Android signing key, which EAS keeps for later builds.
+      - name: Build on Expo
+        run: |
+          npx --yes "$EAS_CLI" build --platform android --profile "$PROFILE" \
+            --non-interactive --json > "$RUNNER_TEMP/build.json"
+
+      - name: Print the install link and the signing fingerprint
+        if: always()
+        env:
+          FIREBASE_FILE: ${{ steps.firebase.outputs.kind }}
+        run: |
+          node - "$RUNNER_TEMP/build.json" <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
+          const fs = require("node:fs");
+          const app = JSON.parse(fs.readFileSync("app.json", "utf8")).expo;
+          (async () => {
+            let build;
+            try {
+              build = [].concat(JSON.parse(fs.readFileSync(process.argv[2], "utf8")))[0];
+            } catch {}
+            if (build) {
+              console.log(`- Build ${build.status}: https://expo.dev/accounts/${app.owner}/projects/${app.slug}/builds/${build.id}`);
+              // The build page shows a phone only a QR code, so link the file itself.
+              const apk = build.artifacts?.applicationArchiveUrl ?? build.artifacts?.buildUrl;
+              if (apk) console.log(`- Install on the phone: ${apk}`);
+              if (process.env.FIREBASE_FILE === "stand-in") console.log("- Made with a stand-in Firebase file: it can't sign in.");
+            } else {
+              console.log("- No build was made. See the step before this one.");
+            }
+            const response = await fetch("https://api.expo.dev/graphql", {
+              method: "POST",
+              headers: { authorization: `Bearer ${process.env.EXPO_TOKEN}`, "content-type": "application/json" },
+              body: JSON.stringify({
+                query: `query ($name: String!, $id: String) { app { byFullName(fullName: $name) {
+                  androidAppCredentials(filter: { applicationIdentifier: $id }) {
+                    androidAppBuildCredentialsList { isDefault androidKeystore { sha1CertificateFingerprint } } } } } }`,
+                variables: { name: `@${app.owner}/${app.slug}`, id: app.android.package },
+              }),
+            });
+            const list = (await response.json()).data?.app.byFullName.androidAppCredentials[0]?.androidAppBuildCredentialsList ?? [];
+            const sha1 = (list.find((c) => c.isDefault) ?? list[0])?.androidKeystore?.sha1CertificateFingerprint;
+            const pretty = sha1?.replace(/:/g, "").toUpperCase().match(/../g).join(":");
+            console.log(pretty ? `- Signing key SHA-1 for Firebase: \`${pretty}\`` : "- No signing key yet.");
+          })();
+          EOF

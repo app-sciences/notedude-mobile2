@@ -62,7 +62,7 @@ export function spaceText(
 export default function Home() {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const { notes, loaded, createNote, space, pending, accountMismatch, refresh } = useNotes();
+  const { notes, loaded, createNote, space, live, pending, accountMismatch, refresh } = useNotes();
   const account = useAccount();
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => {
@@ -144,7 +144,7 @@ export default function Home() {
         data={visible}
         keyExtractor={(n) => n.id}
         renderItem={({ item }) => <NoteRow note={item} now={now} onPress={openNote} />}
-        {...(space === "account" && account.state === "signedIn" ? { refreshing, onRefresh } : {})}
+        {...(!live && account.state === "signedIn" ? { refreshing, onRefresh } : {})}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         style={styles.list}

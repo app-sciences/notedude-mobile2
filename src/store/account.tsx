@@ -1,5 +1,6 @@
 // Who is signed in (spec §3.5): nobody (sample notes), your notedude account, or an account whose
-// sign-in has ended (the phone's copy shows until you sign in again or sign out).
+// sign-in has ended (the phone's copy shows until you sign in again or sign out). AccountProvider signs
+// in through the notedude server, for Expo Go; a build uses FirebaseAccountProvider instead.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -16,6 +17,7 @@ import {
   type SecretStore,
   type Session,
 } from "@/account/session";
+import type { CloudNotes } from "@/firebase/types";
 import { ACCOUNT_NOTES_KEY, clearAccountCopy, type NotesBackend } from "@/store/accountNotes";
 import { useStatus } from "@/store/status";
 
@@ -38,10 +40,14 @@ export interface AccountApi {
   readonly state: AccountState;
   /** The server's host, shown in the Account sheet. */
   readonly serverHost: string;
+  /** The account's email, when the app knows it. */
+  readonly email: string | null;
   /** The sign-in sheet is open. */
   readonly busy: boolean;
-  /** The account's notes, while signed in. */
+  /** The account's notes through the notedude server, while signed in that way. */
   readonly backend: NotesBackend | null;
+  /** The account's notes straight from Firebase, while signed in that way. */
+  readonly cloud: { readonly uid: string; readonly notes: CloudNotes } | null;
   signIn(): Promise<void>;
   /** Forgets the sign-in, the phone's copy of the account and its recordings. Ask first if changes wait. */
   signOut(): Promise<void>;
@@ -49,7 +55,7 @@ export interface AccountApi {
   markEnded(): void;
 }
 
-const AccountContext = createContext<AccountApi | null>(null);
+export const AccountContext = createContext<AccountApi | null>(null);
 
 function hostOf(server: string): string {
   try {
@@ -139,7 +145,7 @@ export function AccountProvider({ children, deps }: { children: ReactNode; deps:
   }, [deps, show]);
 
   const api = useMemo<AccountApi>(
-    () => ({ state, serverHost: hostOf(deps.server), busy, backend, signIn, signOut, markEnded }),
+    () => ({ state, serverHost: hostOf(deps.server), email: null, busy, backend, cloud: null, signIn, signOut, markEnded }),
     [state, deps.server, busy, backend, signIn, signOut, markEnded],
   );
   return <AccountContext.Provider value={api}>{children}</AccountContext.Provider>;

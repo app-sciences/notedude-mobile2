@@ -39,8 +39,15 @@ export default function AccountScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
       <Text style={[styles.title, { color: c.text }]}>{ended ? "Your sign-in has ended" : "Signed in to notedude"}</Text>
+      {account.email ? (
+        <Text style={[styles.line, { color: c.text }]} testID="account-email">
+          {account.email}
+        </Text>
+      ) : null}
       <Text style={[styles.line, { color: c.text2 }]}>
-        Your notes come from {account.serverHost}, the same notes as app.notedude.app.
+        {account.cloud
+          ? "The same notes as app.notedude.app. They also work offline."
+          : `Your notes come from ${account.serverHost}, the same notes as app.notedude.app.`}
       </Text>
       <Text style={[styles.line, { color: c.text2 }]} testID="account-waiting">
         {accountMismatch ? "This is a different account than the phone's copy. Nothing is sent." : waitingText(pending)}

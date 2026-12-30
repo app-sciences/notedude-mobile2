@@ -109,7 +109,10 @@ access my notes."
   the app. Then the list shows **your notes** from your notedude account, the same notes as
   app.notedude.app, and the header shows a round account button. The mode line reads
   "your notes · 509 notes", plus "· 2 to send" while changes wait.
-- How: Expo Go can't run Google's own sign-in (Expo's docs: "can't be used in Expo Go because they
+- **In a build of the app** (§6.2) sign-in is Google's own (the phone's account picker), straight to
+  Firebase, and the notes come straight from Firestore (§5.2). The Account sheet shows your email.
+  Everything about the notedude server below is for **Expo Go** only.
+- How in Expo Go: Expo Go can't run Google's own sign-in (Expo's docs: "can't be used in Expo Go because they
   require custom native code"), so the app signs in through the notedude server's own sign-in page
   (OAuth 2.1 with PKCE, the same page Claude uses to connect). The page sends the person back to
   Expo Go's link (`exp://<host>/--/oauth`) while testing, or to `app.notedude.mobile:/oauth` in a
@@ -123,14 +126,15 @@ access my notes."
     Android's sheet works differently, so sign-in from a published update is for iPhone only.
 - The round button opens the **Account** sheet: "Signed in to notedude", where the notes come from
   (the server's host, "the same notes as app.notedude.app"), whether changes are waiting, and
-  **Sign out**. The server doesn't tell the app your email yet, so the sheet doesn't show it.
+  **Sign out**. The server doesn't tell the app your email, so the sheet shows it only in a build.
 - **Sign out** ends the sign-in on the server, forgets it on the phone, deletes the phone's copy of your
   account's notes and recordings made while signed in, and goes back to the sample notes as you left
   them. If changes haven't reached your account yet, it asks first: "2 changes haven't reached your
   account yet. Sign out anyway?" Otherwise it signs out at once.
 - **Sign-in ended** (the server no longer accepts it): the phone's copy stays and changes keep waiting.
   The account button is highlighted; the sheet offers **Sign in again** and Sign out.
-- Pull down the list to read your account again; it also reads again when you come back to the app.
+- Expo Go: pull down the list to read your account again; it also reads again when you come back to
+  the app. In a build the list is always current, so there is nothing to pull down for.
 - **What goes to the account**: a new note goes once it has words besides tags (a voice note starts
   with only the search's tags). Edits go a moment after you stop typing, with the version they started
   from. If the note changed elsewhere meanwhile, the account's version stays and yours becomes a new
@@ -276,7 +280,30 @@ Your account holds real notes, so nothing made for trying the app, and no test d
   holds a production address.
 - Signing out deletes the account store and the saved sign-in; the sample store is untouched.
 
-**Sync (phase 2)** maps the same note to the web app's Firestore note. The recording becomes an
+### 5.2 Firestore (a build of the app)
+
+Decided 12-27: a build talks to Firebase directly, not through the notedude server. That gives offline
+use, a copy kept by Firestore, and changes from other devices as they happen. The Firebase project is
+`notedude-mcp`, the one app.notedude.app uses; `google-services.json` picks it.
+
+- Notes are the web app's documents, `users/{uid}/notes/{id}`, with exactly the fields its security
+  rules allow: `content`, `pinned`, `tagPinned`, `createdAt` (ms), `updatedAt` (server time). A new
+  note is written whole; an edit writes only `content` and `updatedAt`.
+- Firestore keeps the phone's copy and its queue of waiting changes, also across restarts. Notes open
+  and save offline; "2 to send" counts what the server hasn't confirmed.
+- **Two devices, one note**: the last write to arrive wins, as in the web app. So an edit made offline
+  replaces a change made elsewhere meanwhile. (The Expo Go route keeps a "(phone copy)" instead.) An open
+  note that nobody is typing in follows changes made elsewhere and is never written back.
+- **Kept on the phone** by the app itself (AsyncStorage, `notedude:cloud:<uid>:local:v1`): recordings'
+  file addresses, new notes without words yet, and new notes until the server confirms them. A new
+  note the account refuses stays there, and is sent again after the next edit. A refused edit is kept as
+  a "(phone copy)". An edit to a note deleted elsewhere brings the note back.
+- A note over 100,000 characters isn't sent (the rules' limit); the app says so.
+- §5.1 holds here too: nothing from the sample store is ever sent. Sign-out stops listening, deletes
+  the app's own part, the recordings and Firestore's copy, then signs out of Firebase and Google.
+- Tests use a fake Firebase; none reaches a project.
+
+**Recordings (later)**: the recording becomes an
 attachment at `users/{uid}/attachments/{id}` and a `[Recording.m4a](attach:<id>)` line in the content,
 as the MCP server writes it (notedude_mcp #68). The app hides that line in the editor and shows the
 player instead.
@@ -287,7 +314,7 @@ player instead.
 |---|---|---|
 | 0 (this) | Expo Go | Home with search, the `#` button, a filtering chip row and the Tasks button; note editor with tag bar; record and keep audio; player; listen view for notes that have word timings; data on the phone. |
 | 1 | Development build | On-device transcription with word timings (`expo-speech-recognition`, which records and transcribes in one go), recording with the screen locked, the home screen widget, Control Center / Action Button / Lock Screen start, Live Activity, share sheet. |
-| 2 | Development build | Sign in (Google), sync with the web app's Firestore, recordings to Storage, offline outbox. Sign in and out (§3.5, §5.1) is brought forward 12-22; how depends on the route chosen. |
+| 2 | A build | Sign in (Google) and the web app's Firestore with offline use: done 12-27 (§3.5, §5.2). Recordings to Storage: still to do. |
 | 3 | | Task triage, Topics (read-only), iPad two panes, settings ("start talking when the app opens"), hardware keyboard keys. |
 
 What phase 0 can't do, so testers know: there's no transcription (the note keeps the recording and you
@@ -311,14 +338,32 @@ development server running. What Expo requires, checked 12-27:
 - The published app talks to the same server as a local run: `https://mcp.notedude.app`. The bundle
   holds no secret (the repository is public).
 - Sign-in from a published update uses the fixed return address in §3.5 and works on iPhone only.
-- Moving to a development build (phase 1) changes the runtime version policy (fingerprint), because
-  `sdkVersion` only fits Expo Go.
+- Builds don't take these updates: their profiles in `eas.json` name no channel. Updating a build over the
+  air needs the runtime version policy `fingerprint` first, because `sdkVersion` only fits Expo Go.
+
+### 6.2 A build for an Android phone (no computer, no Google Play)
+
+- The workflow **Android build** has Expo's cloud build (EAS) make an APK that installs from a link and
+  runs by itself. It uses the same `EXPO_TOKEN` secret. EAS makes the signing key on the first run and
+  keeps it, so newer builds install over older ones and keep the phone's notes.
+- Profile `preview` is the app as people use it. Profile `development` loads its code from
+  `npx expo start` on a computer, for debugging.
+- Google sign-in works only when the Firebase project knows the package `app.notedude.mobile` and the
+  signing key's SHA-1 fingerprint, which the workflow prints. `google-services.json`, from the Firebase
+  console, is in the repository: it holds public identifiers, not secrets. Without it the workflow
+  builds with a stand-in, and that build can't sign in.
+- `app.json` sets Kotlin 2.3.21: Firebase's Android libraries are built with Kotlin 2.4, which SDK 58's own 2.2
+  can't read. Drop the setting once Expo's default is 2.3 or newer.
+- iPhone: installing a build needs a paid Apple Developer account, so the iPhone stays on Expo Go for
+  now. The Firebase code is the same, but the iOS setup (`GoogleService-Info.plist`, dynamic frameworks)
+  isn't done.
 
 ## 7. Privacy
 
 - No analytics, ads or tracking in the app. Phase 0 sends nothing anywhere.
 - The microphone is used only on the Record screen, which always shows that it's listening.
-- Recordings stay on the phone in phase 0. In phase 2 they go to the user's own storage, readable only
+- In a build, the notes go to and from Google's Firebase, and Google handles the sign-in.
+- Recordings stay on the phone for now. Later they go to the user's own storage, readable only
   by them.
 - The saved sign-in lives in the phone's secure storage (Keychain on iPhone), never in AsyncStorage.
   Signing out deletes it.

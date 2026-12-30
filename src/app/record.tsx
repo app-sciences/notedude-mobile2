@@ -147,7 +147,7 @@ export default function RecordScreen() {
         </Text>
         <Text style={[styles.problemDetail, { color: c.text2 }]}>
           {phase === "denied"
-            ? "Allow the microphone for Expo Go in Settings, then come back and tap the mic again."
+            ? "Allow the microphone in Settings, then come back and tap the mic again."
             : "Try again. If it keeps failing, close the app and open it again."}
         </Text>
         {phase === "denied" ? (
