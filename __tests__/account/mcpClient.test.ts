@@ -1,4 +1,4 @@
-import { ConflictError, McpClient, SignedOutError, ToolError } from "@/account/mcpClient";
+import { ConflictError, McpClient, NotFoundError, SignedOutError, ToolError } from "@/account/mcpClient";
 
 import { SERVER, fakeFetch, serverNote, toolError, toolResult, type Call } from "../../jest/fakeServer";
 
@@ -111,5 +111,36 @@ describe("talking to the notedude server (spec §5.1)", () => {
     const { fetchFn, calls } = fakeFetch((c) => ({ json: toolResult(rpc(c).id, { note: serverNote("n1", "Now", 9000, 1000) }) }));
     expect((await new McpClient({ server: SERVER, tokens: tokens(), fetchFn }).getNote("n1")).content).toBe("Now");
     expect(rpc(calls[0]!).params).toEqual({ name: "get_note", arguments: { note_id: "n1" } });
+  });
+});
+
+describe("deleting a note", () => {
+  const client = (answer: { status?: number; json: unknown } | undefined) => {
+    const server = fakeFetch(() => answer);
+    const tokens = { access: async () => "at", refresh: async () => "at-2" };
+    return { calls: server.calls, client: new McpClient({ server: SERVER, tokens, fetchFn: server.fetchFn }) };
+  };
+
+  it("asks the server to delete the version that was read", async () => {
+    const { calls, client: c } = client({ json: { deleted: true } });
+    await c.deleteNote("n 1", 5000);
+    expect(calls[0]).toMatchObject({ method: "DELETE", url: `${SERVER}/notes/n%201` });
+    expect(JSON.parse(calls[0]!.body)).toEqual({ expected_updated_at: new Date(5000).toISOString() });
+  });
+
+  it.each([
+    [404, "note_not_found", NotFoundError],
+    [409, "note_changed", ConflictError],
+    [404, "not_found", ToolError],
+    [401, "unauthorized", SignedOutError],
+  ])("tells %i %s apart", async (status, error, type) => {
+    const failure = await client({ status, json: { error } }).client.deleteNote("n1", 5000).catch((e: unknown) => e);
+    expect((failure as Error).constructor).toBe(type);
+  });
+
+  it.each([429, 500])("leaves a %i to be tried again", async (status) => {
+    const failure = await client({ status, json: {} }).client.deleteNote("n1", 5000).catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).not.toBeInstanceOf(ToolError);
   });
 });

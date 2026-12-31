@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import Home from "@/app/index";
@@ -22,7 +23,7 @@ const NOTES = [
 ];
 
 let api: NotesApi;
-/** The store as Home sees it; `locked` makes every note one that is in the account. */
+/** The store as Home sees it; `locked` is a store that can't delete. */
 function Store({ locked, children }: { locked: boolean; children: React.ReactNode }) {
   const real = useNotes();
   const value = { ...real, canDelete: () => !locked };
@@ -52,6 +53,15 @@ const swipe = (id: string, direction: "left" | "right") => fireEvent(screen.getB
 const text = (id: string) => api.getNote(id)?.content;
 const row = (id: string) => screen.queryByTestId(`note-${id}`);
 
+/** Answers the question the app is asking. */
+const answer = async (button: "Cancel" | "Delete") => {
+  const [title, , buttons] = alert.mock.lastCall!;
+  expect(title).toBe("Delete this note?");
+  await act(async () => buttons!.find((b) => b.text === button)!.onPress!());
+};
+const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+beforeEach(() => alert.mockClear());
+
 describe("swipes on a row (spec §4.6)", () => {
   it("archives a note on a right swipe, with undo", async () => {
     await renderHome();
@@ -64,9 +74,20 @@ describe("swipes on a row (spec §4.6)", () => {
     expect(row("pricing")).toBeTruthy();
   });
 
-  it("deletes on a left swipe, with undo, tasks too", async () => {
+  it("asks on a left swipe, and Cancel keeps the note", async () => {
     await renderHome();
     await swipe("sam", "left");
+    expect(alert.mock.lastCall![1]).toBe("Call Sam");
+    await answer("Cancel");
+    expect(row("sam")).toBeTruthy();
+    expect(screen.queryByTestId("mode-undo")).toBeNull();
+  });
+
+  it("deletes once confirmed, with undo, tasks too", async () => {
+    await renderHome();
+    await swipe("sam", "left");
+    expect(text("sam")).toBeDefined();
+    await answer("Delete");
     expect(text("sam")).toBeUndefined();
     await fireEvent.press(screen.getByTestId("mode-undo"));
     expect(text("sam")).toBe("Call Sam\n#task-today #work");
@@ -102,7 +123,7 @@ describe("swipes on a row (spec §4.6)", () => {
     expect(within(screen.getByTestId("swipe-task-bike")).queryByLabelText("Done")).toBeNull();
   });
 
-  it("keeps a note of the account on a left swipe and says why", async () => {
+  it("keeps a note its store can't delete on a left swipe and says why", async () => {
     await renderHome(true);
     await swipe("pricing", "left");
     expect(row("pricing")).toBeTruthy();

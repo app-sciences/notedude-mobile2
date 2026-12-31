@@ -63,7 +63,8 @@ Archived notes (content carries `#archived`) are hidden, unless `#archived` is o
 - A **tag bar above the keyboard** (§4.3) while editing.
 - Header: back ("Notes"), and a menu with **Archive** (adds `#archived`; an archived note offers
   **Unarchive** instead) and **Delete**. Both go back to the list and put "archived …" or "deleted …"
-  with **undo** in the mode line for 6 s (undo beats a confirmation for routine actions). A deleted
+  with **undo** in the mode line for 6 s. **Delete asks first**, everywhere it is offered: "Delete this
+  note?", with the title, Cancel and Delete (asked for 12-31). Archive doesn't ask. A deleted
   note's recording file is removed only after the undo time has passed.
 - A new note made with the pencil starts with an empty first line and, below it, the picked tags
   (never `#archived`), like the web app's `c`. A note left with nothing but those tags is dropped
@@ -135,8 +136,13 @@ access my notes."
   with only the search's tags). Edits go a moment after you stop typing, with the version they started
   from. If the note changed elsewhere meanwhile, the account's version stays and yours becomes a new
   note marked "(phone copy)". A note deleted elsewhere comes back as a new note rather than losing
-  your edit. Notes in the account can't be **deleted** from the phone (archive them instead) and
-  can't be emptied. **Recordings stay on the phone** in this phase; the note's text goes to the account.
+  your edit. An account note can't be emptied.
+- **Deleting an account note** (asked for 12-31): the note leaves the list at once and is deleted in the
+  account after the undo time (7 s), also if the app was closed meanwhile. Then it is gone on every
+  device; files it links to are kept 30 days. If it changed elsewhere since the phone read it, or the
+  server refuses, nothing is deleted, the note comes back and the mode line says so. The app uses the
+  server's `DELETE /notes/{id}`, which is not a tool, so an assistant can't use it.
+- **Recordings stay on the phone** in this phase; the note's text goes to the account.
 
 ## 4. Tags without typing
 
@@ -233,7 +239,7 @@ Asked for 12-30: tasks need quicker handling than other notes, without a separat
 | Swipe | A note | A task (any tag of §4.4, older ones too) |
 |---|---|---|
 | right | **Archive**, on letting go | opens three buttons: **Done**, **Move**, **Archive** |
-| left | **Delete**, on letting go | the same |
+| left | **Delete**: asks "Delete this note?" first (§3.2) | the same |
 
 - **Room**: a task's three buttons take 228 points, so on a 375-point phone the start of the title still
   shows. **Move** opens no sheet: the same three places turn into **today, todo, backlog**. The list the
@@ -243,7 +249,7 @@ Asked for 12-30: tasks need quicker handling than other notes, without a separat
 - A task on done shows only Move and Archive. An archived note's right swipe is **Unarchive**.
 - A one-action swipe has to go 110 points (or be a flick) to count; a shorter one springs back.
 - Every action shows a message with **undo** in the mode line for 6 s, as in §3.2.
-- A note in your account can't be deleted from the phone (§3.5): the left swipe shows a grey "Can't
+- Cancel puts the row back. Where a store can't delete a note, the left swipe shows a grey "Can't
   delete", springs back, and the mode line says to archive it.
 - One row is open at a time. Opening another, scrolling, or tapping the row closes it.
 - Screen readers get the same actions in the row's actions menu.
@@ -293,7 +299,7 @@ Your account holds real notes, so nothing made for trying the app, and no test d
   "keep these notes" prompt, no merge on sign-in. A note made while signed out stays a sample note.
 - Sample notes are created only in the sample store, only on its first launch. The account store never
   seeds anything.
-- Only an action you take while signed in (write, edit, record, archive, pin) sends anything to your
+- Only an action you take while signed in (write, edit, record, archive, pin, delete) sends anything to your
   account, and only for that note.
 - Tests never talk to the production server: unit and component tests use a fake server, and any
   end-to-end check runs against the test server (DEV) with a test account. No test, script or seed file

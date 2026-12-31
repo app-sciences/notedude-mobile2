@@ -5,8 +5,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState } from "react-native";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { ConflictError, NotFoundError, SignedOutError } from "@/account/mcpClient";
-import { afterSend, forget, markCreated, markEdited, mergeServerNotes, phoneCopy, readyToCreate, type Op } from "@/account/sync";
+import { ConflictError, NotFoundError, SignedOutError, ToolError } from "@/account/mcpClient";
+import { afterSend, forget, markCreated, markDeleted, markEdited, mergeServerNotes, phoneCopy, readyToCreate, type Op } from "@/account/sync";
 import { newId } from "@/domain/notes";
 import type { Note, Recording } from "@/domain/types";
 import { useStatus } from "@/store/status";
@@ -22,6 +22,7 @@ export interface NotesBackend {
   createNote(content: string): Promise<Note>;
   updateNote(remoteId: string, content: string, expectedUpdatedAt: number): Promise<Note>;
   getNote(remoteId: string): Promise<Note>;
+  deleteNote(remoteId: string, expectedUpdatedAt: number): Promise<void>;
 }
 
 const RETRY_MS = [5_000, 15_000, 60_000];
@@ -98,7 +99,8 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
       setMismatch(false);
       setReadFailures(0);
       setVerified(backend);
-      setNotes(mergeServerNotes(notesRef.current, server, new Set(opsRef.current.map((o) => o.id))));
+      const deleted = new Set(opsRef.current.flatMap((o) => (o.kind === "delete" ? [o.remoteId] : [])));
+      setNotes(mergeServerNotes(notesRef.current, server, new Set(opsRef.current.map((o) => o.id)), deleted));
     } catch (error) {
       if (!fail(error)) {
         setReadFailures((n) => n + 1);
@@ -173,6 +175,33 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
     sending.current = true;
     try {
       for (const op of [...opsRef.current]) {
+        if (op.kind === "delete") {
+          // Undone, or changed by an edit that was on its way: go by the outbox as it is now.
+          const due = opsRef.current.find((o) => o.id === op.id);
+          if (due?.kind !== "delete" || due.after > Date.now()) continue;
+          try {
+            await backend.deleteNote(due.remoteId, due.remoteUpdatedAt);
+          } catch (error) {
+            if (error instanceof NotFoundError) {
+              // Already deleted elsewhere: what was asked for.
+            } else if (error instanceof ToolError) {
+              opsRef.current = forget(opsRef.current, op.id);
+              setOps(opsRef.current);
+              show({
+                message: error instanceof ConflictError ? "changed elsewhere meanwhile · the note is kept" : "your account refused to delete · the note is kept",
+              }, 8000);
+              // Puts the note back as the account has it.
+              await refresh();
+              continue;
+            } else {
+              if (!fail(error)) setRetry((r) => r + 1);
+              return;
+            }
+          }
+          opsRef.current = forget(opsRef.current, op.id);
+          setOps(opsRef.current);
+          continue;
+        }
         const note = notesRef.current.find((n) => n.id === op.id);
         if (!note) {
           setOps((o) => forget(o, op.id));
@@ -189,7 +218,7 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
               : await backend.updateNote(note.remoteId!, content, note.remoteUpdatedAt ?? note.updatedAt);
           patch(op.id, (n) => ({ ...n, remoteId: saved.remoteId, remoteUpdatedAt: saved.remoteUpdatedAt }));
           const changed = notesRef.current.find((n) => n.id === op.id)?.content !== content;
-          opsRef.current = afterSend(opsRef.current, op.id, changed);
+          opsRef.current = afterSend(opsRef.current, op.id, changed, saved.remoteUpdatedAt);
           setOps(opsRef.current);
         } catch (error) {
           if (error instanceof ConflictError && note.remoteId) {
@@ -220,14 +249,17 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
     } finally {
       sending.current = false;
     }
-  }, [backend, fail, show]);
+  }, [backend, fail, refresh, show]);
 
   // Send waiting notes a moment after the last change, and retry after a failure.
   useEffect(() => {
     if (!backend || verified !== backend || ops.length === 0) return;
     const wait = retry === 0 ? sendDelayMs : retryMs[Math.min(retry, retryMs.length) - 1]!;
-    const timer = setTimeout(() => void flush(), wait);
-    return () => clearTimeout(timer);
+    const timers = [setTimeout(() => void flush(), wait)];
+    // A delete waits out its undo time, however soon the rest goes.
+    const due = ops.flatMap((o) => (o.kind === "delete" ? [o.after] : []));
+    if (due.length > 0) timers.push(setTimeout(() => void flush(), Math.max(wait, Math.min(...due) - Date.now() + 10)));
+    return () => timers.forEach(clearTimeout);
   }, [backend, verified, ops, retry, sendDelayMs, retryMs, flush]);
 
   const getNote = useCallback((id: string) => notesRef.current.find((n) => n.id === id), []);
@@ -255,6 +287,15 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
       clearTimeout(pending);
       pendingFiles.current.delete(note.id);
     }
+    const gone = opsRef.current.find((o) => o.id === note.id);
+    if (gone?.kind === "delete") {
+      const again: Note = { ...note, remoteUpdatedAt: gone.remoteUpdatedAt };
+      notesRef.current = [again, ...notesRef.current.filter((n) => n.id !== note.id)];
+      setNotes(notesRef.current);
+      opsRef.current = gone.edited ? markEdited(forget(opsRef.current, note.id), note.id) : forget(opsRef.current, note.id);
+      setOps(opsRef.current);
+      return;
+    }
     // The change being undone may have been sent already: keep the version the account has now, or the
     // undo would look like an edit made elsewhere and end up as a phone copy.
     const back = (n: Note): Note => ({ ...note, remoteId: n.remoteId, remoteUpdatedAt: n.remoteUpdatedAt });
@@ -262,14 +303,13 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
     setOps((o) => (note.remoteId ? markEdited(o, note.id) : markCreated(o, note.id)));
   }, []);
 
-  const canDelete = useCallback((id: string) => !notesRef.current.find((n) => n.id === id)?.remoteId, []);
+  const canDelete = useCallback(() => true, []);
 
   const pendingFiles = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const deleteNote = useCallback((id: string, options?: { fileGraceMs?: number }) => {
     const note = notesRef.current.find((n) => n.id === id);
-    // A note in the account stays (archive it instead); only a note that never left the phone goes.
-    if (!note || note.remoteId) return;
+    if (!note) return;
     const grace = options?.fileGraceMs ?? 0;
     if (grace > 0 && note.recording) {
       pendingFiles.current.set(
@@ -284,7 +324,9 @@ export function AccountNotesProvider({ children, backend, onSignedOut, sendDelay
     }
     notesRef.current = notesRef.current.filter((n) => n.id !== id);
     setNotes(notesRef.current);
-    setOps((o) => forget(o, id));
+    const { remoteId } = note;
+    opsRef.current = remoteId ? markDeleted(opsRef.current, { ...note, remoteId }, Date.now() + grace) : forget(opsRef.current, id);
+    setOps(opsRef.current);
   }, []);
 
   // Without a sign-in, the phone's copy is all there is to show.

@@ -21,7 +21,7 @@ export interface NotesApi {
   readonly pending: number;
   /** The account signed in isn't the one the phone's copy came from: nothing is sent. */
   readonly accountMismatch: boolean;
-  /** Notes in the account can't be deleted from the phone (archive instead). */
+  /** Whether this store can delete the note; if not, it can still be archived. */
   canDelete(id: string): boolean;
   /** Read the account's notes again (nothing to do for sample notes). */
   refresh(): Promise<void>;
@@ -32,7 +32,8 @@ export interface NotesApi {
   restoreNote(note: Note): void;
   /**
    * Remove a note. Its recording file goes after `fileGraceMs` (default: at once), so an Undo
-   * within that time can bring the note back with its recording.
+   * within that time can bring the note back with its recording. A note in the account is deleted
+   * there after the same time.
    */
   deleteNote(id: string, options?: { fileGraceMs?: number }): void;
 }

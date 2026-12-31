@@ -4,7 +4,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import ReanimatedSwipeable, { SwipeDirection, type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 
+import { confirmDelete } from "@/components/confirmDelete";
 import { NoteRow } from "@/components/NoteRow";
+import { noteTitle } from "@/domain/notes";
 import { isArchived } from "@/domain/tags";
 import type { TaskList } from "@/domain/taskLists";
 import { TASK_CYCLE } from "@/domain/taskMode";
@@ -35,7 +37,7 @@ interface Props {
 }
 
 /**
- * A row of the list with its swipes (spec §4.6). Right archives and left deletes, on letting go. A
+ * A row of the list with its swipes (spec §4.6). Right archives on letting go; left asks, then deletes. A
  * task's right swipe stays open on Done, Move and Archive; Move turns the same three places into lists.
  */
 export const SwipeRow = memo(function SwipeRow({ note, now, canDelete, actions, onPress, onOpen }: Props) {
@@ -53,6 +55,8 @@ export const SwipeRow = memo(function SwipeRow({ note, now, canDelete, actions, 
     actions.move(note, to);
   };
   const archive = () => actions.toggleArchived(note);
+  const askDelete = () =>
+    confirmDelete(noteTitle(note.content, !!note.recording), () => actions.remove(note), () => row.current?.close());
 
   const left = () =>
     !task ? (
@@ -112,8 +116,11 @@ export const SwipeRow = memo(function SwipeRow({ note, now, canDelete, actions, 
       }}
       onSwipeableOpen={(direction) => {
         if (direction === SwipeDirection.LEFT) {
-          if (!canDelete) row.current?.close();
-          actions.remove(note);
+          if (canDelete) askDelete();
+          else {
+            row.current?.close();
+            actions.remove(note);
+          }
         } else if (!task) archive();
       }}
       onSwipeableClose={() => setMoving(false)}
@@ -128,7 +135,7 @@ export const SwipeRow = memo(function SwipeRow({ note, now, canDelete, actions, 
           ...(task && list !== DONE_LIST ? [{ name: "done", label: "Mark as done", run: () => actions.move(note, DONE_LIST) }] : []),
           ...(task ? openTargets.map((l) => ({ name: `move-${l.name}`, label: `Move to ${l.name}`, run: () => actions.move(note, l) })) : []),
           { name: "archive", label: archiveLabel, run: archive },
-          ...(canDelete ? [{ name: "delete", label: "Delete", run: () => actions.remove(note) }] : []),
+          ...(canDelete ? [{ name: "delete", label: "Delete", run: askDelete }] : []),
         ]}
       />
     </ReanimatedSwipeable>
