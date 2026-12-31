@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AudioPlayerCard } from "@/components/AudioPlayerCard";
+import { confirmDelete } from "@/components/confirmDelete";
 import { ListenView } from "@/components/ListenView";
 import { NoteTagBar } from "@/components/NoteTagBar";
 import { completeTagAt, insertAtCaret, partialTagAt, type Edit } from "@/domain/editor";
@@ -57,7 +58,7 @@ interface EditorProps {
   readonly updateNote: (id: string, content: string) => void;
   readonly deleteNote: (id: string, options?: { fileGraceMs?: number }) => void;
   readonly restoreNote: (note: Note) => void;
-  /** Notes in your account can't be deleted from the phone; archive them instead (spec §3.5). */
+  /** Whether the note can be deleted here (spec §3.5). */
   readonly canDelete: boolean;
 }
 
@@ -86,7 +87,10 @@ function NoteEditor({ note, fresh, allNotes, updateNote, deleteNote, restoreNote
     updateNote(note.id, next);
   };
   const saveRef = useRef(save);
+  // Leaving a blank new note drops it, but nothing is deleted from the account without asking.
+  const inAccount = useRef(false);
   useLayoutEffect(() => {
+    inAccount.current = note.remoteId !== undefined;
     saveRef.current = save;
   });
 
@@ -108,7 +112,7 @@ function NoteEditor({ note, fresh, allNotes, updateNote, deleteNote, restoreNote
   useEffect(
     () => () => {
       if (leaving.current !== "stay") return;
-      if (fresh && isBlankNote(textRef.current, !!note.recording)) deleteNote(note.id);
+      if (fresh && !inAccount.current && isBlankNote(textRef.current, !!note.recording)) deleteNote(note.id);
       else saveRef.current(textRef.current);
     },
     // Runs on leave only; the refs carry the latest text.
@@ -161,7 +165,7 @@ function NoteEditor({ note, fresh, allNotes, updateNote, deleteNote, restoreNote
     const archivedNow = isArchived({ content: textRef.current });
     Alert.alert(noteTitle(textRef.current, !!note.recording), undefined, [
       archivedNow ? { text: "Unarchive", onPress: unarchive } : { text: "Archive", onPress: archive },
-      ...(canDelete ? [{ text: "Delete", style: "destructive" as const, onPress: remove }] : []),
+      ...(canDelete ? [{ text: "Delete", style: "destructive" as const, onPress: () => confirmDelete(noteTitle(textRef.current, !!note.recording), remove) }] : []),
       { text: "Cancel", style: "cancel" },
     ]);
   };

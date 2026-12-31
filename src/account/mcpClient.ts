@@ -65,6 +65,16 @@ export class McpClient {
     this.#fetch = options.fetchFn;
   }
 
+  /** Sends a request with the sign-in, renewed once if the server refuses it. */
+  async #send(request: (token: string) => Promise<Response>): Promise<Response> {
+    const response = await request(await this.#tokens.access());
+    if (response.status !== 401) return response;
+    // A refused renewal throws SignedOutError; anything else (offline, busy) passes and is retried later.
+    const again = await request(await this.#tokens.refresh());
+    if (again.status === 401) throw new SignedOutError();
+    return again;
+  }
+
   async #post(token: string, name: string, args: Record<string, unknown>): Promise<Response> {
     return this.#fetch(`${this.#server}/mcp`, {
       method: "POST",
@@ -79,13 +89,7 @@ export class McpClient {
 
   /** Calls a tool and returns its structured result. */
   async callTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
-    let response = await this.#post(await this.#tokens.access(), name, args);
-    if (response.status === 401) {
-      // A refused renewal throws SignedOutError; anything else (offline, busy) passes and is retried later.
-      const fresh = await this.#tokens.refresh();
-      response = await this.#post(fresh, name, args);
-      if (response.status === 401) throw new SignedOutError();
-    }
+    const response = await this.#send((token) => this.#post(token, name, args));
     if (!response.ok) throw new Error(`The notedude server answered ${response.status}.`);
     const body = (await response.json()) as {
       result?: { isError?: boolean; structuredContent?: Record<string, unknown>; content?: { text?: string }[] };
@@ -134,5 +138,28 @@ export class McpClient {
       expected_updated_at: new Date(expectedUpdatedAt).toISOString(),
     });
     return fromServer(result.note as ServerNote);
+  }
+
+  /**
+   * Deletes the note for good, only if the account still has the version from `expectedUpdatedAt`.
+   * A plain request: the server has no tool for it, so that no assistant can delete notes.
+   */
+  async deleteNote(remoteId: string, expectedUpdatedAt: number): Promise<void> {
+    const response = await this.#send((token) =>
+      this.#fetch(`${this.#server}/notes/${encodeURIComponent(remoteId)}`, {
+        method: "DELETE",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ expected_updated_at: new Date(expectedUpdatedAt).toISOString() }),
+      }),
+    );
+    if (response.ok) return;
+    const { error } = (await response.json().catch(() => ({}))) as { error?: unknown };
+    if (error === "note_not_found") throw new NotFoundError("The note is already gone.");
+    if (error === "note_changed") throw new ConflictError("The note changed since you read it.");
+    // Any other refusal, such as a server from before it could delete, won't change by asking again.
+    if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+      throw new ToolError(`The notedude server refused to delete (${response.status}).`);
+    }
+    throw new Error(`The notedude server answered ${response.status}.`);
   }
 }

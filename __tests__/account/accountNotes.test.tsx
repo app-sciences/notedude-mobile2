@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, render, waitFor } from "@testing-library/react-native";
 
-import { ConflictError, SignedOutError } from "@/account/mcpClient";
+import { ConflictError, SignedOutError, ToolError } from "@/account/mcpClient";
 import type { Note } from "@/domain/types";
 import { AccountNotesProvider, type NotesBackend } from "@/store/accountNotes";
 import { useNotes, type NotesApi } from "@/store/notes";
@@ -17,6 +17,7 @@ interface FakeBackend {
   createNote: jest.Mock<Promise<Note>, [string]>;
   updateNote: jest.Mock<Promise<Note>, [string, string, number]>;
   getNote: jest.Mock<Promise<Note>, [string]>;
+  deleteNote: jest.Mock<Promise<void>, [string, number]>;
 }
 
 function fakeBackend(notes: Note[] = []): FakeBackend {
@@ -27,6 +28,9 @@ function fakeBackend(notes: Note[] = []): FakeBackend {
     createNote: jest.fn(async (content: string) => remote(`s${serial}`, content, serial++ * 1000)),
     updateNote: jest.fn(async (id: string, content: string, _expected: number) => remote(id, content, serial++ * 1000)),
     getNote: jest.fn(async (id: string) => backend.notes.find((n: Note) => n.id === id)!),
+    deleteNote: jest.fn(async (id: string, _expected: number) => {
+      backend.notes = backend.notes.filter((n) => n.id !== id);
+    }),
   };
   return backend;
 }
@@ -113,6 +117,19 @@ describe("your notes on the phone (spec §3.5, §5.1)", () => {
     await waitFor(() => expect(backend.updateNote).toHaveBeenCalledWith("r1", "New", 5000));
   });
 
+  it("undoes a change that was already sent, without making a phone copy", async () => {
+    const backend = fakeBackend([remote("r1", "Call Sam\n#task", 5000)]);
+    const api = await mount(backend);
+    await waitFor(() => expect(api.current.notes).toHaveLength(1));
+    const before = api.current.getNote("r1")!;
+    await act(async () => api.current.updateNote("r1", "Call Sam\n#task-done"));
+    await waitFor(() => expect(api.current.pending).toBe(0));
+    const sent = api.current.getNote("r1")!.remoteUpdatedAt!;
+    expect(sent).not.toBe(5000);
+    await act(async () => api.current.restoreNote(before));
+    await waitFor(() => expect(backend.updateNote).toHaveBeenLastCalledWith("r1", "Call Sam\n#task", sent));
+  });
+
   it("never empties an account note", async () => {
     const backend = fakeBackend([remote("r1", "Keep me", 5000)]);
     const api = await mount(backend);
@@ -185,12 +202,69 @@ describe("your notes on the phone (spec §3.5, §5.1)", () => {
     await waitFor(() => expect(onSignedOut).toHaveBeenCalled());
   });
 
-  it("doesn't delete account notes from the phone; archive is the way", async () => {
-    const backend = fakeBackend([remote("r1", "Real", 5000)]);
-    const api = await mount(backend);
-    await waitFor(() => expect(api.current.notes).toHaveLength(1));
-    expect(api.current.canDelete("r1")).toBe(false);
-    await act(async () => api.current.deleteNote("r1"));
-    expect(api.current.notes).toHaveLength(1);
+  describe("deleting", () => {
+    const two = () => fakeBackend([remote("r1", "Old idea", 5000), remote("r2", "Keep", 4000)]);
+    const shown = (api: { current: NotesApi }) => api.current.notes.map((n) => n.id);
+
+    it("deletes in the account, with the version the phone had, after the undo time", async () => {
+      const backend = two();
+      const api = await mount(backend);
+      await waitFor(() => expect(shown(api)).toEqual(["r1", "r2"]));
+      await act(async () => api.current.deleteNote("r1", { fileGraceMs: 150 }));
+      expect(shown(api)).toEqual(["r2"]);
+      await act(async () => api.current.refresh());
+      expect(shown(api)).toEqual(["r2"]);
+      expect(backend.deleteNote).not.toHaveBeenCalled();
+      await waitFor(() => expect(backend.deleteNote).toHaveBeenCalledWith("r1", 5000));
+      await waitFor(() => expect(api.current.pending).toBe(0));
+      expect(shown(api)).toEqual(["r2"]);
+    });
+
+    it("sends nothing when it is undone", async () => {
+      const backend = two();
+      const api = await mount(backend);
+      await waitFor(() => expect(shown(api)).toHaveLength(2));
+      const before = api.current.getNote("r1")!;
+      await act(async () => api.current.deleteNote("r1", { fileGraceMs: 60 }));
+      await act(async () => api.current.restoreNote(before));
+      await act(async () => new Promise((r) => setTimeout(r, 120)));
+      expect(backend.deleteNote).not.toHaveBeenCalled();
+      expect(backend.updateNote).not.toHaveBeenCalled();
+      expect(shown(api)).toContain("r1");
+    });
+
+    it("still deletes after the app was closed during the undo time", async () => {
+      const backend = two();
+      await AsyncStorage.setItem("notedude:account:notes:v1", JSON.stringify([remote("r2", "Keep", 4000)]));
+      const op = { kind: "delete", id: "r1", remoteId: "r1", remoteUpdatedAt: 5000, after: 1, edited: false };
+      await AsyncStorage.setItem("notedude:account:outbox:v1", JSON.stringify([op]));
+      const api = await mount(backend);
+      await waitFor(() => expect(backend.deleteNote).toHaveBeenCalledWith("r1", 5000));
+      expect(shown(api)).toEqual(["r2"]);
+    });
+
+    it.each([
+      ["changed elsewhere", new ConflictError("changed")],
+      ["the server can't delete", new ToolError("refused")],
+    ])("puts the note back when %s", async (_why, error) => {
+      const backend = two();
+      const api = await mount(backend);
+      await waitFor(() => expect(shown(api)).toHaveLength(2));
+      backend.deleteNote.mockRejectedValueOnce(error);
+      await act(async () => api.current.deleteNote("r1"));
+      await waitFor(() => expect(backend.deleteNote).toHaveBeenCalled());
+      await waitFor(() => expect(shown(api)).toEqual(["r1", "r2"]));
+      expect(api.current.pending).toBe(0);
+    });
+
+    it("tries again when the account can't be reached", async () => {
+      const backend = two();
+      const api = await mount(backend);
+      await waitFor(() => expect(shown(api)).toHaveLength(2));
+      backend.deleteNote.mockRejectedValueOnce(new Error("offline"));
+      await act(async () => api.current.deleteNote("r1"));
+      await waitFor(() => expect(backend.deleteNote).toHaveBeenCalledTimes(2));
+      expect(shown(api)).toEqual(["r2"]);
+    });
   });
 });

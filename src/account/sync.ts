@@ -3,9 +3,39 @@
 import type { Note } from "@/domain/types";
 
 /** A note that still has to reach the account: made on the phone, or edited since the last send. */
-export interface Op {
+export type Op = SaveOp | DeleteOp;
+
+interface SaveOp {
   readonly kind: "create" | "update";
   readonly id: string;
+}
+
+/** A note to delete from the account. It is already gone from the phone's list. */
+export interface DeleteOp {
+  readonly kind: "delete";
+  readonly id: string;
+  readonly remoteId: string;
+  /** The account's version the person saw. A newer one there is kept. */
+  readonly remoteUpdatedAt: number;
+  /** Not sent before this time, so undo can still cancel it. */
+  readonly after: number;
+  /** The note had an edit waiting; undo has to send that again. */
+  readonly edited: boolean;
+}
+
+/** Deletes an account note. This takes the place of an edit that was still waiting. */
+export function markDeleted(ops: readonly Op[], note: Note & { readonly remoteId: string }, after: number): Op[] {
+  return [
+    ...forget(ops, note.id),
+    {
+      kind: "delete",
+      id: note.id,
+      remoteId: note.remoteId,
+      remoteUpdatedAt: note.remoteUpdatedAt ?? note.updatedAt,
+      after,
+      edited: ops.some((o) => o.id === note.id),
+    },
+  ];
 }
 
 export function markCreated(ops: readonly Op[], id: string): Op[] {
@@ -22,7 +52,11 @@ export function forget(ops: readonly Op[], id: string): Op[] {
 }
 
 /** After sending a note: done, or still waiting as an edit if its text changed while it was sent. */
-export function afterSend(ops: readonly Op[], id: string, changedMeanwhile: boolean): Op[] {
+export function afterSend(ops: readonly Op[], id: string, changedMeanwhile: boolean, savedAt?: number): Op[] {
+  // Deleted while an edit was on its way: the delete is about the version that edit just made.
+  if (ops.some((o) => o.id === id && o.kind === "delete")) {
+    return ops.map((o) => (o.id === id && o.kind === "delete" ? { ...o, remoteUpdatedAt: savedAt ?? o.remoteUpdatedAt, edited: false } : o));
+  }
   if (!changedMeanwhile) return forget(ops, id);
   return ops.map((o) => (o.id === id ? { kind: "update", id } : o));
 }
@@ -31,13 +65,14 @@ export function afterSend(ops: readonly Op[], id: string, changedMeanwhile: bool
  * The account's notes (`server`, each with `remoteId`) merged into the phone's copy. Notes with
  * something waiting to be sent (`waiting`) keep the phone's text and the version they started from;
  * notes made on the phone and not yet sent stay. Everything else is as the account has it, so notes
- * deleted elsewhere go. A note keeps the phone's id and its recording on the phone.
+ * deleted elsewhere go, and those in `deleted` (account ids) stay away until the account drops them. A note keeps the phone's id and its recording on the phone.
  */
-export function mergeServerNotes(local: readonly Note[], server: readonly Note[], waiting: ReadonlySet<string>): Note[] {
+export function mergeServerNotes(local: readonly Note[], server: readonly Note[], waiting: ReadonlySet<string>, deleted: ReadonlySet<string> = new Set()): Note[] {
   const byRemote = new Map(local.filter((n) => n.remoteId).map((n) => [n.remoteId!, n]));
   const merged: Note[] = [];
   const seen = new Set<string>();
   for (const s of server) {
+    if (deleted.has(s.remoteId ?? s.id)) continue;
     const mine = byRemote.get(s.remoteId ?? s.id);
     if (mine) {
       seen.add(mine.id);
